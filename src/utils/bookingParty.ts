@@ -182,18 +182,21 @@ type AvailableRoomForParty = {
 }
 
 const roomsToOptions = (availableRooms: AvailableRoomForParty[]): RoomOption[] =>
-  availableRooms.map((room) => ({
-    value: room.id,
-    label: room.id,
-    typeSummary: '',
-    capacity: room.capacity ?? room.includedGuests,
-    includedGuests: room.includedGuests,
-    maxExtraGuests: 0,
-    extraGuestPrice: 0,
-    price: 0,
-    listPrice: 0,
-    isConference: false,
-  }))
+  availableRooms.map((room) => {
+    const capacity = room.capacity ?? room.includedGuests
+    return {
+      value: room.id,
+      label: room.id,
+      typeSummary: '',
+      capacity,
+      includedGuests: room.includedGuests,
+      maxExtraGuests: Math.max(0, capacity - room.includedGuests),
+      extraGuestPrice: 0,
+      price: 0,
+      listPrice: 0,
+      isConference: false,
+    }
+  })
 
 export interface RoomGuestAllocation {
   id: string

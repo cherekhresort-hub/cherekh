@@ -67,13 +67,11 @@ const Navbar = () => {
             </Link>
 
             <div className="flex justify-center">
-              {selectedCount > 0 && (
-                <BookNowNavButton
-                  onClick={handleBookNow}
-                  selectedCount={selectedCount}
-                  size="compact"
-                />
-              )}
+              <BookNowNavButton
+                onClick={handleBookNow}
+                selectedCount={selectedCount}
+                size="compact"
+              />
             </div>
 
             <button

@@ -44,6 +44,7 @@ const AdminGuests = lazy(() => import('./admin/pages/Guests'))
 const AdminHousekeeping = lazy(() => import('./admin/pages/Housekeeping'))
 const AdminStaff = lazy(() => import('./admin/pages/Staff'))
 const AdminInquiries = lazy(() => import('./admin/pages/Inquiries'))
+const AdminAbandonedBookings = lazy(() => import('./admin/pages/AbandonedBookings'))
 const AdminReports = lazy(() => import('./admin/pages/Reports'))
 const AdminSettings = lazy(() => import('./admin/pages/Settings'))
 const AdminTeamAccess = lazy(() => import('./admin/pages/TeamAccess'))
@@ -79,6 +80,7 @@ export function AppRoutes() {
             <Route path="menu" element={withSuspense(<AdminMenu />)} />
             <Route path="staff" element={withSuspense(<AdminStaff />)} />
             <Route path="inquiries" element={withSuspense(<AdminInquiries />)} />
+            <Route path="abandoned-bookings" element={withSuspense(<AdminAbandonedBookings />)} />
             <Route path="expenses" element={withSuspense(<AdminExpenses />)} />
             <Route path="investments" element={withSuspense(<AdminInvestments />)} />
             <Route path="reports" element={withSuspense(<AdminReports />)} />

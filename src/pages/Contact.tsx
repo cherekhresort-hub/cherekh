@@ -4,6 +4,7 @@ import { Phone, MessageCircle, MapPin, ArrowUpRight } from 'lucide-react'
 import ContactForm from '../components/ContactForm'
 import { useResortContact } from '../contexts/SiteSettingsProvider'
 import { formatTime12h } from '../utils/contactFromSettings'
+import { trackWhatsAppClick } from '../utils/analytics'
 
 const ContactDetail = ({
   label,
@@ -54,8 +55,11 @@ const Contact = () => {
             Get in touch
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-stone-600 sm:text-base">
-            Call or message us for the fastest reply. You can also send a stay inquiry below, and we
-            will contact you by phone or WhatsApp.
+            Prefer to lock dates online?{' '}
+            <Link to="/booking" className="font-medium text-resort-heading hover:text-resort-cta">
+              Request a stay
+            </Link>
+            . Or call, WhatsApp, or send an inquiry — we reply by phone or WhatsApp.
           </p>
         </motion.header>
 
@@ -135,23 +139,32 @@ const Contact = () => {
               </div>
             </div>
 
-            <div className="mt-4 flex gap-2">
-              <a
-                href={resortContact.telHref}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-stone-200 bg-cream px-4 py-2.5 text-sm font-medium text-resort-heading transition-colors hover:border-resort-heading/30 hover:bg-sand-100"
+            <div className="mt-4 flex flex-col gap-2">
+              <Link
+                to="/booking"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-resort-heading px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-resort-heading/90"
               >
-                <Phone className="h-4 w-4" aria-hidden />
-                Call
-              </a>
-              <a
-                href={resortContact.whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-resort-heading px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-resort-heading/90"
-              >
-                <MessageCircle className="h-4 w-4" aria-hidden />
-                WhatsApp
-              </a>
+                Request a stay online
+              </Link>
+              <div className="flex gap-2">
+                <a
+                  href={resortContact.telHref}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-stone-200 bg-cream px-4 py-2.5 text-sm font-medium text-resort-heading transition-colors hover:border-resort-heading/30 hover:bg-sand-100"
+                >
+                  <Phone className="h-4 w-4" aria-hidden />
+                  Call
+                </a>
+                <a
+                  href={resortContact.whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackWhatsAppClick('contact_page')}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-stone-200 bg-cream px-4 py-2.5 text-sm font-medium text-resort-heading transition-colors hover:border-resort-heading/30 hover:bg-sand-100"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden />
+                  WhatsApp
+                </a>
+              </div>
             </div>
           </motion.aside>
 

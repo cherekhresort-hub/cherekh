@@ -1,11 +1,17 @@
 import { useState, useEffect } from 'react'
 import { FaWhatsapp, FaTimes } from 'react-icons/fa'
 import { useResortContact } from '../contexts/SiteSettingsProvider'
+import { trackWhatsAppClick } from '../utils/analytics'
 
 interface WhatsAppChatProps {
   phoneNumber?: string
   message?: string
   position?: 'bottom-right' | 'bottom-left'
+  /** Delay before showing the FAB (ms). Longer on booking pages so the form stays primary. */
+  showAfterMs?: number
+  /** Soften the prompt so chat does not replace submitting the form. */
+  preferFormFirst?: boolean
+  source?: string
 }
 
 const DEFAULT_MESSAGE = 'Hello! I would like to know more about booking at Cherekh Center.'
@@ -13,23 +19,27 @@ const DEFAULT_MESSAGE = 'Hello! I would like to know more about booking at Chere
 const WhatsAppChat = ({
   phoneNumber,
   message = DEFAULT_MESSAGE,
-  position = 'bottom-right'
+  position = 'bottom-right',
+  showAfterMs = 3000,
+  preferFormFirst = false,
+  source = 'whatsapp_fab',
 }: WhatsAppChatProps) => {
   const contact = useResortContact()
   const resolvedPhone = phoneNumber ?? contact.phoneE164
   const [isOpen, setIsOpen] = useState(false)
-  const [isVisible, setIsVisible] = useState(true)
+  const [isVisible, setIsVisible] = useState(showAfterMs <= 0)
 
   useEffect(() => {
-    // Show chat button after 3 seconds
-    const timer = setTimeout(() => {
+    if (showAfterMs <= 0) {
       setIsVisible(true)
-    }, 3000)
-
+      return
+    }
+    const timer = setTimeout(() => setIsVisible(true), showAfterMs)
     return () => clearTimeout(timer)
-  }, [])
+  }, [showAfterMs])
 
   const handleWhatsAppClick = () => {
+    trackWhatsAppClick(source)
     const encodedMessage = encodeURIComponent(message)
     const whatsappUrl = `https://wa.me/${resolvedPhone.replace(/[^0-9]/g, '')}?text=${encodedMessage}`
     window.open(whatsappUrl, '_blank', 'noopener,noreferrer')
@@ -61,7 +71,9 @@ const WhatsAppChat = ({
           </div>
           <div className="p-6 bg-sand-50">
             <p className="text-gray-700 mb-4">
-              Hi! 👋 How can we help you with your booking?
+              {preferFormFirst
+                ? 'Prefer WhatsApp? You can still submit the form above to hold your dates — or message us here.'
+                : 'Hi! How can we help you with your booking?'}
             </p>
             <button
               onClick={handleWhatsAppClick}
@@ -89,4 +101,3 @@ const WhatsAppChat = ({
 }
 
 export default WhatsAppChat
-

@@ -14,6 +14,7 @@ import {
   BookingThankYouLoading,
   type ThankYouDetailSection,
 } from '../components/BookingThankYouLayout'
+import { trackBookingRequest } from '../utils/analytics'
 
 const parseConferenceNotes = (specialRequests?: string) => {
   if (!specialRequests) return {}
@@ -66,6 +67,15 @@ const ConferenceThankYou = () => {
       cancelled = true
     }
   }, [bookingId, emailParam, navigate, stateBooking])
+
+  useEffect(() => {
+    if (!booking) return
+    trackBookingRequest({
+      bookingId: booking.id,
+      rooms: 1,
+      value: undefined,
+    })
+  }, [booking])
 
   if (loading) {
     return <BookingThankYouLoading />
@@ -136,7 +146,7 @@ const ConferenceThankYou = () => {
     <BookingThankYouLayout
       printAreaId="conference-print-area"
       title="Event request received"
-      message="Thank you for choosing Cherekh Center. Your conference and event request has been submitted successfully. We will review the details and contact you within 24 hours to confirm your reservation."
+      message="Thank you for choosing Cherekh Center. Your event request is in — no payment was charged online. We will confirm by phone or WhatsApp, usually within a few hours."
       referenceId={formatBookingId(booking.id)}
       sections={sections}
       note={`Status: ${statusLabel}. Please retain this reference number for your records.`}

@@ -172,12 +172,23 @@ const syncRoomsWithCatalog = (rooms: Room[]): Room[] => {
 
 const needsCatalogResync = (rooms: Room[]): boolean =>
   isLegacyRoomData(rooms) ||
-  rooms.some(
-    (room) =>
+  rooms.some((room) => {
+    if (
       room.includedGuests === undefined ||
       room.maxExtraGuests === undefined ||
       room.extraGuestPrice === undefined
-  )
+    ) {
+      return true
+    }
+    const catalog = roomCatalog.find((entry) => entry.id === room.id)
+    if (!catalog) return false
+    return (
+      room.includedGuests !== catalog.includedGuests ||
+      room.maxExtraGuests !== catalog.maxExtraGuests ||
+      room.capacity !== catalog.capacity ||
+      room.extraGuestPrice !== catalog.extraGuestPrice
+    )
+  })
 
 /** Rooms as the build-time prerender saw them: catalog defaults with the rates embedded in the page. */
 export const getPrerenderedRooms = (): Room[] => {

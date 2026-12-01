@@ -18,6 +18,7 @@ import {
   BookingThankYouLoading,
   type ThankYouDetailSection,
 } from '../components/BookingThankYouLayout'
+import { trackBookingRequest } from '../utils/analytics'
 
 const ThankYou = () => {
   const [searchParams] = useSearchParams()
@@ -67,6 +68,31 @@ const ThankYou = () => {
       cancelled = true
     }
   }, [bookingId, emailParam, navigate, stateBooking])
+
+  useEffect(() => {
+    if (!booking) return
+    const rooms = getBookingRooms(booking)
+    const nights = calculateStayNights(booking.checkIn, booking.checkOut)
+    const value = rooms.reduce((sum, roomLine) => {
+      const room = getRoomById(roomLine.roomType)
+      const option = room ? roomToOption(room) : undefined
+      const rates = calculateLineNightlyRate(
+        {
+          id: roomLine.roomType,
+          roomType: roomLine.roomType,
+          adults: roomLine.adults,
+          children: roomLine.children,
+        },
+        option
+      )
+      return sum + rates.nightlyTotal * nights
+    }, 0)
+    trackBookingRequest({
+      bookingId: booking.id,
+      rooms: rooms.length,
+      value: value > 0 ? value : undefined,
+    })
+  }, [booking])
 
   if (loading) {
     return <BookingThankYouLoading />
@@ -174,7 +200,7 @@ const ThankYou = () => {
     <BookingThankYouLayout
       printAreaId="booking-print-area"
       title="Booking request received"
-      message="Thank you for choosing Cherekh Center. Your reservation request has been submitted successfully. We will verify availability and contact you within 24 hours to confirm your stay."
+      message="Thank you for choosing Cherekh Center. Your request is in — no payment was charged online. We will confirm availability by phone or WhatsApp, usually within a few hours."
       referenceId={formatBookingId(booking.id)}
       sections={sections}
       total={

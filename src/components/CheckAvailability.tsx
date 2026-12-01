@@ -25,6 +25,11 @@ import {
 } from '../utils/bookingParty'
 import { useRoomSelection } from '../hooks/useRoomSelection'
 import { saveSelectedRoomsHint, buildBookingUrl } from '../utils/roomSelection'
+import {
+  trackBeginBooking,
+  trackCheckAvailability,
+  trackSelectRoom,
+} from '../utils/analytics'
 const DEFAULT_GUEST_COUNT = 2
 const MAX_GUEST_COUNT = 100
 const MIN_SEARCH_DISPLAY_MS = 1200
@@ -225,7 +230,7 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
           bedType: catalog.bedType,
           features: catalog.features,
           price: stored?.price ?? catalog.price,
-          listPrice: stored?.listPrice ?? Math.round((stored?.price ?? catalog.price) / 0.7),
+          listPrice: stored?.listPrice ?? stored?.price ?? catalog.price,
           guests: catalog.includedGuests,
           maxGuests: catalog.capacity,
         }
@@ -286,6 +291,11 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
     lastSearchRef.current = { checkIn, checkOut, guests: normalizedGuests }
     scrollToResultsRef.current = true
     setHasSearched(true)
+    trackCheckAvailability({
+      checkIn,
+      checkOut,
+      guests: normalizedGuests,
+    })
     void loadAvailableRooms()
   }
 
@@ -310,6 +320,10 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
         adults: normalizedGuests,
         children: 0,
       })
+      trackSelectRoom({
+        roomCount: selectedList.length,
+        roomIds: selectedList.join(','),
+      })
       clear()
     } else if (needsMultipleRooms) {
       const hint: BookingPartySplitHint = {
@@ -321,6 +335,13 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
     } else {
       sessionStorage.removeItem(BOOKING_PARTY_SPLIT_KEY)
     }
+
+    trackBeginBooking({
+      source: 'check_availability',
+      rooms: selectedList.length || undefined,
+      checkIn,
+      checkOut,
+    })
 
     navigate(
       buildBookingUrl(
@@ -448,8 +469,8 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
               </div>
 
               <p className="col-span-3 -mt-1 text-xs text-stone-500 lg:col-span-1 lg:col-start-3 lg:row-start-2 lg:-mt-2">
-                Up to {MAX_INCLUDED_GUESTS_PER_ROOM} included guests per room · double rooms 2,
-                couple rooms 3 (৳1,000 for the 3rd) · larger groups book multiple rooms
+                All rooms sleep up to 4 · double bed 2 (+extra beds) · couple bed 3 (+1 extra bed) ·
+                ৳{EXTRA_GUEST_PRICE.toLocaleString('en-BD')} per extra bed/night
               </p>
 
               <div
@@ -500,12 +521,9 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
                       {normalizedGuests} guests need more than one room
                     </p>
                     <p className="mt-1 text-blue-800">
-                      Each room is assigned up to its included occupancy (2 guests). If your
-                      group is larger than all available rooms, extra guests are added to
-                      couple rooms (up to 3 guests each; {formatTaka(EXTRA_GUEST_PRICE)} per extra
-                      guest per night). We&apos;ve
-                      highlighted rooms that best fit your group - adjust the selection if you
-                      prefer different rooms.
+                      We fill each room&apos;s bed first (double: 2, couple: 3), then add extra
+                      beds at {formatTaka(EXTRA_GUEST_PRICE)}/night up to 4 guests per room.
+                      Adjust the selection if you prefer different rooms.
                     </p>
                   </div>
                 )}
@@ -535,7 +553,7 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
                               {room?.name ?? `Room ${entry.id}`} - {entry.guests}{' '}
                               {entry.guests === 1 ? 'guest' : 'guests'}
                               {extraGuestsByRoomId[entry.id]
-                                ? ` (+${formatTaka(extraGuestsByRoomId[entry.id] * EXTRA_GUEST_PRICE)}/night extra guest)`
+                                ? ` (+${formatTaka(extraGuestsByRoomId[entry.id] * EXTRA_GUEST_PRICE)}/night extra bed)`
                                 : ''}
                             </li>
                           )
@@ -581,7 +599,7 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
                         {...room}
                         price={room.price + extraFee}
                         listPrice={room.listPrice + extraFee}
-                        priceSuffix={extraFee > 0 ? 'per night · incl. extra guest' : undefined}
+                        priceSuffix={extraFee > 0 ? 'per night · incl. extra bed' : undefined}
                         type="room"
                         compact
                         selectable
@@ -652,7 +670,7 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
                       )}
                       {extraGuestFeePerNight > 0 && (
                         <p className="mt-3 text-xs text-amber-800">
-                          Extra guest charge: {extraGuestTotal} ×{' '}
+                          Extra bed charge: {extraGuestTotal} ×{' '}
                           {formatTaka(EXTRA_GUEST_PRICE)} = {formatTaka(extraGuestFeePerNight)}/night
                           {nights > 1 ? ` (${formatTaka(extraGuestFeePerNight * nights)} for ${nights} nights)` : ''}
                           , added to your room total.

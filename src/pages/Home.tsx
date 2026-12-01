@@ -30,7 +30,7 @@ const heroSlides = [
   'Ideal for couples, families, and group getaways',
   'Dining, hill trails, and riverside moments in one place',
   'Scenic mornings, fresh air, and restful stays',
-  'Flexible room choices with direct online booking',
+  'Flexible room choices with easy online requests',
   'Perfect for peaceful escapes and memorable trips',
 ].map((subtitle) => ({
   image: HERO_POSTER,
@@ -195,8 +195,8 @@ const Home = () => {
             variants={fadeUp}
             className="text-sm sm:text-base text-stone-600 mb-6 leading-relaxed"
           >
-            Pick your dates, choose a room, and complete booking on our website, complimentary
-            breakfast included.
+            Pick your dates and request a stay online. We confirm by phone or WhatsApp, usually
+            within a few hours — complimentary breakfast included.
           </motion.p>
           <motion.div
             variants={fadeUp}
@@ -211,19 +211,18 @@ const Home = () => {
               Book now
             </Button>
             <Button
-              to="/faq"
-              variant="primary"
-              className="text-sm px-8 py-2.5 w-full sm:w-auto"
-            >
-              Questions? Read FAQs
-            </Button>
-            <Button
               to="/contact"
-              variant="primary"
+              variant="outline"
               className="text-sm px-8 py-2.5 w-full sm:w-auto"
             >
               Contact us
             </Button>
+            <Link
+              to="/faq"
+              className="text-sm font-medium text-stone-600 underline-offset-4 hover:text-resort-heading hover:underline"
+            >
+              Read FAQs
+            </Link>
           </motion.div>
         </motion.div>
       </section>

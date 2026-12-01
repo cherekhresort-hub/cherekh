@@ -128,7 +128,7 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 4000,
-    features: ['Non-AC', 'Couple Bed', 'Up to 3 Guests'],
+    features: ['Non-AC', 'Couple Bed', 'Up to 4 Guests'],
     listedOnWebsite: false,
   },
   {
@@ -137,7 +137,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 2 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
   },
   {
     roomNumber: '104',
@@ -145,7 +145,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 2 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
   },
   {
     roomNumber: '105',
@@ -153,7 +153,7 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 3000,
-    features: ['AC', 'Couple Bed', 'Up to 3 Guests'],
+    features: ['AC', 'Couple Bed', 'Up to 4 Guests'],
     extraAmenities: ['Air Conditioning'],
   },
   {
@@ -162,7 +162,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 2 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
   },
   {
     roomNumber: '202',
@@ -170,7 +170,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 2 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
   },
   {
     roomNumber: '203',
@@ -178,7 +178,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 2 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
   },
   {
     roomNumber: '204',
@@ -186,7 +186,7 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 2500,
-    features: ['Non-AC', 'Couple Bed', 'Up to 3 Guests'],
+    features: ['Non-AC', 'Couple Bed', 'Up to 4 Guests'],
   },
   {
     roomNumber: '205',
@@ -194,7 +194,7 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 3500,
-    features: ['AC', 'Couple Bed', 'Up to 3 Guests'],
+    features: ['AC', 'Couple Bed', 'Up to 4 Guests'],
     extraAmenities: ['Air Conditioning'],
   },
   {
@@ -203,21 +203,26 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 4000,
-    features: ['AC', 'Couple Bed', 'Hill View', 'Up to 3 Guests'],
+    features: ['AC', 'Couple Bed', 'Hill View', 'Up to 4 Guests'],
     extraAmenities: ['Air Conditioning', 'Premium Hill View'],
   },
 ]
 
+/** Max guests per room (with extra beds). Bed base occupancy differs by bed type. */
+export const ROOM_MAX_CAPACITY = 4
+
 const getGuestPolicy = (bedCategory: RoomBedCategory) => {
   if (bedCategory === 'double') {
+    // Double bed sleeps 2; guests 3–4 need an extra bed each (৳1,000/night).
     return {
       includedGuests: 2,
-      maxExtraGuests: 0,
+      maxExtraGuests: 2,
     }
   }
 
+  // Couple bed sleeps 3; the 4th guest needs one extra bed (৳1,000/night).
   return {
-    includedGuests: 2,
+    includedGuests: 3,
     maxExtraGuests: 1,
   }
 }
@@ -226,8 +231,8 @@ const buildDescription = (roomNumber: string, label: string, floor: number, bedC
   const floorLabel = floor === 1 ? 'ground floor' : 'second floor'
   const guestNote =
     bedCategory === 'double'
-      ? 'Includes complimentary breakfast for 2 guests. Maximum occupancy is 2 guests, including children.'
-      : 'Includes complimentary breakfast for up to 2 guests, with up to 1 additional paying guest at ৳1,000 per night. Children under 12 stay free. Maximum occupancy is 3 guests.'
+      ? 'Complimentary breakfast is included for every guest. The double bed sleeps 2; up to 2 extra beds are available at ৳1,000 each per night (max 4 guests). Children under 12 are not charged for an extra bed.'
+      : 'Complimentary breakfast is included for every guest. The couple bed sleeps 3; one extra bed is available at ৳1,000 per night for a 4th guest (max 4 guests). Children under 12 are not charged for an extra bed.'
 
   return `Room ${roomNumber} is a comfortable ${label.toLowerCase()} on the ${floorLabel} at Cherekh Center. ${guestNote} Enjoy peaceful hill-station surroundings, natural light, and a relaxing stay in Thanchi, Bandarban.`
 }
@@ -339,10 +344,10 @@ export const bookableRoomCatalog = (): BookableRoomRef[] => {
 
 export const BOOKABLE_ROOM_COUNT = roomCatalog.length + 1
 
-/** Largest occupancy allowed in a single room (2 included + 1 extra). */
+/** Largest occupancy allowed in a single room (with extra beds). */
 export const MAX_SINGLE_ROOM_CAPACITY = Math.max(...roomCatalog.map((room) => room.capacity))
 
-/** Standard occupancy used for auto room assignment (2 included) - not extra-guest max. */
+/** Standard bed occupancy used for auto room assignment (before extra beds). */
 export const MAX_INCLUDED_GUESTS_PER_ROOM = Math.max(
   ...roomCatalog.map((room) => room.includedGuests)
 )
@@ -360,9 +365,12 @@ export const getRoomSelectLabel = (
 ): string => `Room ${room.roomNumber} - ${getRoomTypeSummary(room)}`
 
 export const getGuestPolicyLabel = (room: Pick<RoomCatalogEntry, 'bedCategory' | 'includedGuests' | 'maxExtraGuests' | 'extraGuestPrice'>): string => {
-  if (room.maxExtraGuests === 0) return `Up to ${room.includedGuests} guests, including children · no extra guests`
-  const extraFee = `${room.extraGuestPrice.toLocaleString('en-BD')} BDT/adult/night`
-  return `${room.includedGuests} paying guests included · up to ${room.maxExtraGuests} extra at ${extraFee} · children under ${CHILD_FREE_MAX_AGE} free`
+  if (room.maxExtraGuests === 0) {
+    return `Up to ${room.includedGuests} guests on the bed · no extra beds`
+  }
+  const bedWord = room.bedCategory === 'double' ? 'Double bed' : 'Couple bed'
+  const extraFee = `৳${room.extraGuestPrice.toLocaleString('en-BD')}/extra bed/night`
+  return `${bedWord} sleeps ${room.includedGuests} · up to ${room.maxExtraGuests} extra bed${room.maxExtraGuests === 1 ? '' : 's'} at ${extraFee} · max ${room.includedGuests + room.maxExtraGuests} guests · children under ${CHILD_FREE_MAX_AGE} free`
 }
 
 export const conferenceImages = [

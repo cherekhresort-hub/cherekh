@@ -5,6 +5,7 @@ import { useResortContact } from '../contexts/SiteSettingsProvider'
 import { buildFooterContent } from '../lib/footerContent'
 import { Footer7 } from './ui/footer-7'
 import { usePersistSelectedRooms, useBookingHref } from '../hooks/useBookSelectedRooms'
+import { trackWhatsAppClick } from '../utils/analytics'
 
 const Footer = () => {
   const resortContact = useResortContact()
@@ -55,6 +56,7 @@ const Footer = () => {
             href={resortContact.whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackWhatsAppClick('footer')}
             className="inline-flex items-center gap-2 rounded-full border border-white/30 text-white px-4 py-2 text-sm font-medium hover:bg-white/10 transition-colors"
           >
             <FaWhatsapp className="size-4 shrink-0" aria-hidden />

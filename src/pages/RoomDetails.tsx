@@ -17,6 +17,7 @@ import {
 import { getTodayDate, toLocalDateString } from '../utils/dates'
 import { withRateLimit, RateLimitPresets } from '../utils/rateLimiter'
 import { validateFormSubmission, createProtectedFormData } from '../utils/csrf'
+import { trackBeginBooking, trackSelectRoom } from '../utils/analytics'
 
 const FACILITY_IDS = ['conference', 'restaurant', 'reception', 'waiting-lounge']
 
@@ -159,6 +160,15 @@ const RoomDetails = () => {
     setIsSubmitting(true)
     try {
       await withRateLimit(RateLimitPresets.BOOKING_FORM, async () => {
+        if (id) {
+          trackSelectRoom({ roomCount: 1, roomIds: id })
+        }
+        trackBeginBooking({
+          source: 'room_details',
+          rooms: 1,
+          checkIn: bookingData.checkIn,
+          checkOut: bookingData.checkOut,
+        })
         const params = new URLSearchParams({
           roomType: id || '',
           checkIn: bookingData.checkIn,
@@ -462,7 +472,7 @@ const RoomDetails = () => {
                       size="lg"
                       suffix={
                         extraGuestCount > 0
-                          ? `per night (+ ${formatCurrency(extraGuestFee)} extra guests)`
+                          ? `per night (+ ${formatCurrency(extraGuestFee)} extra bed)`
                           : 'per night'
                       }
                     />

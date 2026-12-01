@@ -22,7 +22,7 @@ import { CalendarCheck } from 'lucide-react'
 import EventDatesPicker from '../components/EventDatesPicker'
 import { withRateLimit, RateLimitPresets } from '../utils/rateLimiter'
 import { getCSRFToken, validateFormSubmission, createProtectedFormData } from '../utils/csrf'
-import { isValidEmail, normalizeEmail } from '../utils/validation'
+import { isValidEmail, isValidPhone, normalizeEmail } from '../utils/validation'
 import { useResortContact } from '../contexts/SiteSettingsProvider'
 import {
   deriveConferenceBounds,
@@ -34,6 +34,7 @@ import {
   waitMinStepDuration,
   yieldToPaint,
 } from '../utils/bookingSubmitTiming'
+import { trackBeginBooking, trackBookingSubmitAttempt } from '../utils/analytics'
 
 type SubmitPhase = 'idle' | 'checking' | 'reserving' | 'success' | 'conflict' | 'error'
 
@@ -96,6 +97,10 @@ const ConferenceRoomBooking = () => {
   }
 
   useEffect(() => {
+    trackBeginBooking({ source: 'conference_booking', rooms: 1 })
+  }, [])
+
+  useEffect(() => {
     if (hideOrganizationField && formData.organization) {
       setFormData((prev) => ({ ...prev, organization: '' }))
     }
@@ -133,6 +138,12 @@ const ConferenceRoomBooking = () => {
     e.preventDefault()
     if (isSubmitting) return
 
+    trackBookingSubmitAttempt({
+      rooms: 1,
+      hasPhone: Boolean(formData.phone.trim()),
+      hasEmail: Boolean(formData.email.trim()),
+    })
+
     const protectedData = createProtectedFormData({ ...formData, eventDates })
     if (!validateFormSubmission(protectedData)) {
       setSubmitMessage('Security validation failed. Please refresh the page and try again.')
@@ -140,9 +151,15 @@ const ConferenceRoomBooking = () => {
       return
     }
 
-    const email = normalizeEmail(formData.email)
-    if (!isValidEmail(email)) {
-      setSubmitMessage('Please enter a valid email address.')
+    const emailRaw = formData.email.trim()
+    const email = emailRaw ? normalizeEmail(emailRaw) : ''
+    if (email && !isValidEmail(email)) {
+      setSubmitMessage('Enter a valid email, or leave it blank.')
+      setSubmitPhase('error')
+      return
+    }
+    if (!isValidPhone(formData.phone)) {
+      setSubmitMessage('Enter a valid mobile number (e.g. 01XXXXXXXXX).')
       setSubmitPhase('error')
       return
     }
@@ -531,7 +548,7 @@ const ConferenceRoomBooking = () => {
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                       <div>
                         <label htmlFor="conference-email" className={labelClass}>
-                          Email
+                          Email <span className="normal-case tracking-normal text-stone-400">(optional)</span>
                         </label>
                         <input
                           type="email"
@@ -539,8 +556,6 @@ const ConferenceRoomBooking = () => {
                           name="email"
                           value={formData.email}
                           onChange={handleChange}
-                          required
-                          pattern="^[^\s@]+@[^\s@]+\.[^\s@]{2,}$"
                           autoComplete="email"
                           inputMode="email"
                           placeholder="name@example.com"
@@ -560,7 +575,7 @@ const ConferenceRoomBooking = () => {
                           required
                           autoComplete="tel"
                           inputMode="tel"
-                          placeholder="+880 1XXX XXXXXX"
+                          placeholder="01XXXXXXXXX"
                           className={inputClass}
                         />
                       </div>
@@ -644,7 +659,12 @@ const ConferenceRoomBooking = () => {
           </motion.section>
         </div>
       </div>
-      <WhatsAppChat message="Hello! I need help with my conference room booking at Cherekh Center." />
+      <WhatsAppChat
+        message="Hello! I started a conference booking on the website and have a quick question."
+        showAfterMs={12000}
+        preferFormFirst
+        source="conference_booking_page"
+      />
     </div>
   )
 }

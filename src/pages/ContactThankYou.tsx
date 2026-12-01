@@ -1,9 +1,11 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Check } from 'lucide-react'
 import { useResortContact } from '../contexts/SiteSettingsProvider'
 import { formatDisplayDate } from '../utils/dates'
 import Button from '../components/Button'
+import { trackContactInquiry } from '../utils/analytics'
 
 type InquiryState = {
   name?: string
@@ -17,6 +19,10 @@ const ContactThankYou = () => {
   const resortContact = useResortContact()
   const state = (location.state as InquiryState | null) ?? null
   const hasStayInfo = Boolean(state?.checkIn && state?.checkOut)
+
+  useEffect(() => {
+    trackContactInquiry()
+  }, [])
 
   return (
     <div className="min-h-screen bg-resort-bg px-4 page-content-inset sm:px-6 lg:px-8">

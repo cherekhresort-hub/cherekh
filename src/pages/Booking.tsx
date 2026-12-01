@@ -64,11 +64,22 @@ import { MorphButton } from '../components/ui/morph-button'
 import { CalendarCheck } from 'lucide-react'
 import { withRateLimit, RateLimitPresets } from '../utils/rateLimiter'
 import { getCSRFToken, validateFormSubmission, createProtectedFormData } from '../utils/csrf'
-import { isValidEmail, normalizeEmail } from '../utils/validation'
+import { isValidEmail, isValidPhone, normalizeEmail } from '../utils/validation'
 import { useResortContact } from '../contexts/SiteSettingsProvider'
 import { formatTime12h } from '../utils/contactFromSettings'
 import ResponsiveImage from '../components/ResponsiveImage'
 import { heroImageSources } from '../utils/responsiveImage'
+import { useBookingDraftCapture } from '../hooks/useBookingDraftCapture'
+import {
+  getOrCreateBookingDraftClientKey,
+  markBookingDraftConverted,
+} from '../lib/bookingDrafts'
+import {
+  trackAddBookingDates,
+  trackBeginBooking,
+  trackBookingSubmitAttempt,
+  trackSelectRoom,
+} from '../utils/analytics'
 
 const toGuestRoomOptions = (rooms: Room[]): RoomOption[] =>
   rooms.filter((room) => isRoomBookableByGuests(room.id)).map(roomToOption)
@@ -141,6 +152,7 @@ const Booking = () => {
 
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({})
   const [roomsError, setRoomsError] = useState('')
+  const [guestErrors, setGuestErrors] = useState({ email: '', phone: '', security: '' })
   const [submitPhase, setSubmitPhase] = useState<SubmitPhase>('idle')
   const [submitMessage, setSubmitMessage] = useState('')
   const selectedRoomsAppliedRef = useRef(seedRoomIds.length > 0)
@@ -169,6 +181,62 @@ const Booking = () => {
     roomOptions,
     bookingNights
   )
+
+  useBookingDraftCapture({
+    enabled: !isSubmitting,
+    name: formData.name,
+    email: formData.email,
+    phone: formData.phone,
+    checkIn: formData.checkIn,
+    checkOut: formData.checkOut,
+    rooms: roomLines.map((line) => {
+      const option = roomOptions.find((room) => room.value === line.roomType)
+      return {
+        roomType: line.roomType,
+        roomName: option?.label,
+        adults: line.adults,
+        children: line.children,
+      }
+    }),
+    expectedArrivalTime: formData.expectedArrivalTime,
+    specialRequests: formData.specialRequests,
+  })
+
+  useEffect(() => {
+    const filledRooms = roomLines.filter((line) => line.roomType)
+    trackBeginBooking({
+      source: 'booking_page',
+      rooms: filledRooms.length || undefined,
+      checkIn: formData.checkIn || undefined,
+      checkOut: formData.checkOut || undefined,
+    })
+    // Intentional mount-only begin_checkout signal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!formData.checkIn || !formData.checkOut) return
+    if (formData.checkOut <= formData.checkIn) return
+    trackAddBookingDates({ checkIn: formData.checkIn, checkOut: formData.checkOut })
+  }, [formData.checkIn, formData.checkOut])
+
+  const selectedRoomSignature = useMemo(
+    () =>
+      roomLines
+        .map((line) => line.roomType)
+        .filter(Boolean)
+        .join(','),
+    [roomLines]
+  )
+
+  useEffect(() => {
+    if (!selectedRoomSignature) return
+    const roomIds = selectedRoomSignature.split(',')
+    trackSelectRoom({
+      roomCount: roomIds.length,
+      roomIds: selectedRoomSignature,
+    })
+  }, [selectedRoomSignature])
 
   const getMaxDate = () => {
     const maxDate = new Date()
@@ -527,17 +595,36 @@ const Booking = () => {
     e.preventDefault()
     if (isSubmitting) return
 
+    trackBookingSubmitAttempt({
+      rooms: roomLines.filter((line) => line.roomType).length,
+      hasPhone: Boolean(formData.phone.trim()),
+      hasEmail: Boolean(formData.email.trim()),
+    })
+
     const protectedData = createProtectedFormData({ ...formData, roomLines })
     if (!validateFormSubmission(protectedData)) {
-      alert('Security validation failed. Please refresh the page and try again.')
+      setGuestErrors({
+        email: '',
+        phone: '',
+        security: 'Security validation failed. Please refresh the page and try again.',
+      })
       return
     }
 
-    const email = normalizeEmail(formData.email)
-    if (!isValidEmail(email)) {
-      alert('Please enter a valid email address.')
+    const emailRaw = formData.email.trim()
+    const email = emailRaw ? normalizeEmail(emailRaw) : ''
+    const nextGuestErrors = { email: '', phone: '', security: '' }
+    if (email && !isValidEmail(email)) {
+      nextGuestErrors.email = 'Enter a valid email, or leave it blank.'
+    }
+    if (!isValidPhone(formData.phone)) {
+      nextGuestErrors.phone = 'Enter a valid mobile number (e.g. 01XXXXXXXXX).'
+    }
+    if (nextGuestErrors.email || nextGuestErrors.phone) {
+      setGuestErrors(nextGuestErrors)
       return
     }
+    setGuestErrors(nextGuestErrors)
 
     if (conferenceOnly) {
       const normalizedEventDates = normalizeEventDates(eventDates)
@@ -650,6 +737,7 @@ const Booking = () => {
         await waitMinSubmitDuration(startedAt)
 
         cacheBookingConfirmation(booking)
+        await markBookingDraftConverted(getOrCreateBookingDraftClientKey())
         const thankYouParams = new URLSearchParams({
           id: booking.id,
           email,
@@ -713,7 +801,7 @@ const Booking = () => {
             transition={{ delay: 0.2 }}
             className="text-base md:text-lg text-white/90"
           >
-            Simple booking in a few easy steps
+            Request your stay — we confirm by phone or WhatsApp
           </motion.p>
         </div>
       </section>
@@ -731,8 +819,22 @@ const Booking = () => {
                 Reservation Details
               </h2>
               <p className="text-sm text-gray-600 mt-1">
-                Fill in the details below and submit your request.
+                Choose dates and rooms, then submit. No payment is due online.
               </p>
+              <ul className="mt-4 grid gap-2 sm:grid-cols-3 text-xs text-stone-600">
+                <li className="rounded-xl border border-stone-200/80 bg-sand-50 px-3 py-2.5">
+                  <span className="block font-medium text-resort-heading">No online payment</span>
+                  Pay after we confirm (bKash, bank, or cash)
+                </li>
+                <li className="rounded-xl border border-stone-200/80 bg-sand-50 px-3 py-2.5">
+                  <span className="block font-medium text-resort-heading">Fast confirmation</span>
+                  We usually reply by WhatsApp or phone within a few hours
+                </li>
+                <li className="rounded-xl border border-stone-200/80 bg-sand-50 px-3 py-2.5">
+                  <span className="block font-medium text-resort-heading">Breakfast included</span>
+                  Free cancellation 7+ days before check-in
+                </li>
+              </ul>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-7">
@@ -863,17 +965,13 @@ const Booking = () => {
                                 <p className="text-sm font-medium text-resort-heading">
                                   {selectedOption.typeSummary}
                                 </p>
-                                {!selectedOption.isConference && selectedOption.maxExtraGuests === 0 && (
+                                {!selectedOption.isConference && (
                                   <p className="text-sm text-gray-600">
-                                    Max {selectedOption.capacity} guests, including children · No extra guests
-                                  </p>
-                                )}
-                                {!selectedOption.isConference && selectedOption.maxExtraGuests > 0 && (
-                                  <p className="text-sm text-gray-600">
-                                    {selectedOption.includedGuests} paying guests included · up to{' '}
-                                    {selectedOption.maxExtraGuests} extra at{' '}
-                                    {formatCurrency(selectedOption.extraGuestPrice)}/adult/night ·
-                                    Children under 12 free · Max {selectedOption.capacity} guests
+                                    Bed sleeps {selectedOption.includedGuests}
+                                    {selectedOption.maxExtraGuests > 0
+                                      ? ` · up to ${selectedOption.maxExtraGuests} extra bed${selectedOption.maxExtraGuests === 1 ? '' : 's'} at ${formatCurrency(selectedOption.extraGuestPrice)}/night`
+                                      : ' · no extra beds'}
+                                    {' · '}Children under 12 free · Max {selectedOption.capacity} guests
                                   </p>
                                 )}
 
@@ -938,7 +1036,7 @@ const Booking = () => {
                                     }
                                     size="sm"
                                     suffix={`${selectedOption.isConference ? '/ event day' : '/ night'}${
-                                      lineExtraFee > 0 ? ' · incl. extra guest' : ''
+                                      lineExtraFee > 0 ? ' · incl. extra bed' : ''
                                     }`}
                                   />
                                 )}
@@ -976,7 +1074,7 @@ const Booking = () => {
                         <p className="text-gray-600">
                           {getLineTotalGuests(line)} guests
                           {extraGuestCount > 0 &&
-                            ` · Extra adult fee ${formatCurrency(extraGuestFee)}${
+                            ` · Extra bed ${formatCurrency(extraGuestFee)}${
                               option?.isConference ? '/ event day' : '/night'
                             }`}
                         </p>
@@ -1024,20 +1122,29 @@ const Booking = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-resort-heading mb-2">
-                      Email Address *
+                      Email Address <span className="font-normal text-stone-400">(optional)</span>
                     </label>
                     <input
                       type="email"
                       name="email"
                       value={formData.email}
-                      onChange={handleChange}
-                      required
+                      onChange={(e) => {
+                        handleChange(e)
+                        if (guestErrors.email) setGuestErrors((prev) => ({ ...prev, email: '' }))
+                      }}
                       autoComplete="email"
                       placeholder="name@example.com"
-                      pattern="^[^\s@]+@[^\s@]+\.[^\s@]{2,}$"
-                      title="Please enter a valid email address."
-                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-resort-cta focus:border-resort-cta"
+                      className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-resort-cta focus:border-resort-cta ${
+                        guestErrors.email ? 'border-red-400' : 'border-gray-300'
+                      }`}
                     />
+                    {guestErrors.email ? (
+                      <p className="mt-1 text-xs text-red-600" role="alert">
+                        {guestErrors.email}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-xs text-stone-500">Phone is enough if you prefer WhatsApp.</p>
+                    )}
                   </div>
                 </div>
                 <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1049,12 +1156,23 @@ const Booking = () => {
                       type="tel"
                       name="phone"
                       value={formData.phone}
-                      onChange={handleChange}
+                      onChange={(e) => {
+                        handleChange(e)
+                        if (guestErrors.phone) setGuestErrors((prev) => ({ ...prev, phone: '' }))
+                      }}
                       required
                       autoComplete="tel"
-                      placeholder="+880 1XXX XXXXXX"
-                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-resort-cta focus:border-resort-cta"
+                      inputMode="tel"
+                      placeholder="01XXXXXXXXX"
+                      className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-resort-cta focus:border-resort-cta ${
+                        guestErrors.phone ? 'border-red-400' : 'border-gray-300'
+                      }`}
                     />
+                    {guestErrors.phone ? (
+                      <p className="mt-1 text-xs text-red-600" role="alert">
+                        {guestErrors.phone}
+                      </p>
+                    ) : null}
                   </div>
                   {hasGuestRoomLine && (
                     <div>
@@ -1156,6 +1274,11 @@ const Booking = () => {
                   .
                 </p>
                 <div className="flex flex-col items-center gap-3">
+                  {guestErrors.security ? (
+                    <p className="text-center text-sm text-red-600" role="alert">
+                      {guestErrors.security}
+                    </p>
+                  ) : null}
                   <MorphButton
                     type="submit"
                     text="Request your stay"
@@ -1166,6 +1289,9 @@ const Booking = () => {
                     fullWidth
                     className="text-base sm:text-lg"
                   />
+                  <p className="text-center text-xs text-stone-500">
+                    We confirm by WhatsApp or phone — usually within a few hours.
+                  </p>
                   {submitMessage ? (
                     <p
                       className={`text-center text-sm leading-relaxed ${
@@ -1184,7 +1310,12 @@ const Booking = () => {
           </motion.div>
         </div>
       </section>
-      <WhatsAppChat message="Hello! I need help with my room booking at Cherekh Center." />
+      <WhatsAppChat
+        message="Hello! I already started a booking on the website and need a quick question."
+        showAfterMs={12000}
+        preferFormFirst
+        source="booking_page"
+      />
     </motion.div>
   )
 }
