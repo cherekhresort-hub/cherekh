@@ -13,8 +13,8 @@ import {
 } from '../data/roomCatalog'
 
 const formatTaka = (amount: number) => `BDT ${amount.toLocaleString('en-US')}`
-import { ArrowRight, CalendarDays, Users, X } from 'lucide-react'
-import { formatDisplayDate, getTodayDate, toLocalDateString } from '../utils/dates'
+import { ArrowRight, CalendarDays, ChevronDown, Minus, Plus, Users, X } from 'lucide-react'
+import { addDaysToDateString, formatDisplayDate, getTodayDate, toLocalDateString } from '../utils/dates'
 import StayDatesPicker from './StayDatesPicker'
 import RoomSearchLoader from './RoomSearchLoader'
 import {
@@ -53,11 +53,21 @@ type AvailableRoomCard = {
   maxGuests: number
 }
 
+type BedFilter = 'all' | 'double' | 'couple'
+type AcFilter = 'all' | 'ac' | 'non-ac'
+type ResultSort = 'recommended' | 'price-asc' | 'price-desc'
+
 interface CheckAvailabilityProps {
   compact?: boolean
+  /** Overlay sits on the homepage hero. Page is the full availability screen. */
+  layout?: 'overlay' | 'page'
 }
 
-const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
+const isAcRoom = (features: string[]) =>
+  features.some((feature) => feature === 'AC' || feature === 'Air Conditioning')
+
+const CheckAvailability = ({ compact = false, layout = 'overlay' }: CheckAvailabilityProps) => {
+  const isPage = layout === 'page'
   const navigate = useNavigate()
   const { selectedCount, selectedList, toggle, clear, clearAll, selectRooms, setSearchDates, isSelected } =
     useRoomSelection()
@@ -76,6 +86,11 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
   const [autoSelectedIds, setAutoSelectedIds] = useState<string[]>([])
   const [resultsVersion, setResultsVersion] = useState(0)
   const [searching, setSearching] = useState(false)
+  const [bedFilter, setBedFilter] = useState<BedFilter>('all')
+  const [acFilter, setAcFilter] = useState<AcFilter>('all')
+  const [resultSort, setResultSort] = useState<ResultSort>('recommended')
+  const acFilterRef = useRef(acFilter)
+  acFilterRef.current = acFilter
   const searchRequestRef = useRef(0)
   const lastSearchRef = useRef({ checkIn: '', checkOut: '', guests: 0 })
   const resultsRef = useRef<HTMLDivElement>(null)
@@ -128,13 +143,27 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
 
   // Auto-picked rooms lead the grid; order is fixed per search so cards don't jump on toggle.
   const orderedRooms = useMemo(() => {
-    if (autoSelectedIds.length === 0) return availableRooms
-    const rank = (id: string) => {
-      const index = autoSelectedIds.indexOf(id)
-      return index === -1 ? Number.POSITIVE_INFINITY : index
+    const filtered = availableRooms.filter((room) => {
+      if (bedFilter === 'double' && !room.bedType.toLowerCase().includes('double')) return false
+      if (bedFilter === 'couple' && !room.bedType.toLowerCase().includes('couple')) return false
+      const ac = isAcRoom(room.features)
+      if (acFilter === 'ac' && !ac) return false
+      if (acFilter === 'non-ac' && ac) return false
+      return true
+    })
+    const list = [...filtered]
+    if (!isPage || resultSort === 'recommended') {
+      if (autoSelectedIds.length === 0) return list
+      const rank = (id: string) => {
+        const index = autoSelectedIds.indexOf(id)
+        return index === -1 ? Number.POSITIVE_INFINITY : index
+      }
+      return list.sort((a, b) => rank(a.id) - rank(b.id))
     }
-    return [...availableRooms].sort((a, b) => rank(a.id) - rank(b.id))
-  }, [availableRooms, autoSelectedIds])
+    return list.sort((a, b) =>
+      resultSort === 'price-asc' ? a.price - b.price : b.price - a.price
+    )
+  }, [availableRooms, autoSelectedIds, acFilter, bedFilter, isPage, resultSort])
 
   const selectedRooms = useMemo(
     () => orderedRooms.filter((room) => selectedList.includes(room.id)),
@@ -165,6 +194,10 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
 
   const extraGuestTotal = Object.values(extraGuestsByRoomId).reduce((sum, n) => sum + n, 0)
   const extraGuestFeePerNight = extraGuestTotal * EXTRA_GUEST_PRICE
+  const selectedNightlyTotal = selectedRooms.reduce((sum, room) => {
+    const extraFee = (extraGuestsByRoomId[room.id] ?? 0) * EXTRA_GUEST_PRICE
+    return sum + room.price + extraFee
+  }, 0)
 
   // Invalidate results when dates or guests change after a search
   useEffect(() => {
@@ -218,6 +251,14 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
     }
     if (!(await settle())) return
 
+    const cooling = acFilterRef.current
+    const matchesCooling = (features: string[]) => {
+      const ac = isAcRoom(features)
+      if (cooling === 'ac') return ac
+      if (cooling === 'non-ac') return !ac
+      return true
+    }
+
     const roomsToShow = available
       .map((room) => {
         const catalog = roomCatalog.find((entry) => entry.id === room.id)!
@@ -240,10 +281,11 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
 
     setAvailableRooms(roomsToShow)
 
+    const roomsForParty = roomsToShow.filter((room) => matchesCooling(room.features))
     const autoSelected = pickRoomIdsForParty(
       normalizedGuests,
       0,
-      roomsToShow.map((room) => ({
+      roomsForParty.map((room) => ({
         id: room.id,
         includedGuests: room.guests,
         capacity: room.maxGuests,
@@ -262,6 +304,49 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
       void loadAvailableRooms()
     }
   }, [hasSearched, loadAvailableRooms])
+
+  // Changing AC preference keeps the current dates and only re-picks matching rooms.
+  useEffect(() => {
+    if (!hasSearched || availableRooms.length === 0) return
+    const pool = availableRooms.filter((room) => {
+      const ac = isAcRoom(room.features)
+      if (acFilter === 'ac') return ac
+      if (acFilter === 'non-ac') return !ac
+      return true
+    })
+    const autoSelected = pickRoomIdsForParty(
+      normalizedGuests,
+      0,
+      pool.map((room) => ({
+        id: room.id,
+        includedGuests: room.guests,
+        capacity: room.maxGuests,
+      }))
+    )
+    selectRooms(autoSelected)
+    setAutoSelectedIds(autoSelected)
+  }, [acFilter, availableRooms, hasSearched, normalizedGuests, selectRooms])
+
+  const beginSearch = (nextCheckIn = checkIn, nextCheckOut = checkOut) => {
+    if (!nextCheckIn || !nextCheckOut || nextCheckOut <= nextCheckIn) return
+    lastSearchRef.current = { checkIn: nextCheckIn, checkOut: nextCheckOut, guests: normalizedGuests }
+    scrollToResultsRef.current = true
+    setHasSearched(true)
+    trackCheckAvailability({
+      checkIn: nextCheckIn,
+      checkOut: nextCheckOut,
+      guests: normalizedGuests,
+    })
+  }
+
+  const applyStayPreset = (startOffset: number, nightCount: number) => {
+    const nextCheckIn = addDaysToDateString(minCheckInDate, startOffset)
+    const nextCheckOut = addDaysToDateString(nextCheckIn, nightCount)
+    setCheckIn(nextCheckIn)
+    setCheckOut(nextCheckOut)
+    setErrors({ checkIn: '', checkOut: '' })
+    beginSearch(nextCheckIn, nextCheckOut)
+  }
 
   const handleCheckAvailability = (e: React.FormEvent) => {
     e.preventDefault()
@@ -288,15 +373,7 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
 
     setErrors({ checkIn: '', checkOut: '' })
     // Record before hasSearched flips, or the invalidation effect treats this search as stale.
-    lastSearchRef.current = { checkIn, checkOut, guests: normalizedGuests }
-    scrollToResultsRef.current = true
-    setHasSearched(true)
-    trackCheckAvailability({
-      checkIn,
-      checkOut,
-      guests: normalizedGuests,
-    })
-    void loadAvailableRooms()
+    beginSearch()
   }
 
   useEffect(() => {
@@ -354,10 +431,14 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
   return (
     <section
       className={`relative z-30 px-4 sm:px-6 lg:px-8 ${
-        compact ? '-mt-24 sm:-mt-[4.5rem] pb-6' : '-mt-16 sm:-mt-20 pb-8'
+        isPage
+          ? 'pb-28 pt-8 sm:pt-10'
+          : compact
+            ? '-mt-24 sm:-mt-[4.5rem] pb-6'
+            : '-mt-16 sm:-mt-20 pb-8'
       }`}
     >
-      <div className="max-w-5xl mx-auto">
+      <div className={isPage ? 'max-w-6xl mx-auto' : 'max-w-5xl mx-auto'}>
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -374,14 +455,41 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
                   : 'text-2xl sm:text-3xl font-serif text-resort-heading mb-2'
               }
             >
-              Check availability
+              {isPage ? 'Choose your dates' : 'Check availability'}
             </h2>
             {!compact && (
               <p className="text-sm sm:text-base text-gray-600">
-                Select your dates to see available rooms and book your stay at Cherekh Center
+                {isPage
+                  ? 'Tap a stay length, then select rooms. Book Now uses the same booking flow as the homepage.'
+                  : 'Select your dates to see available rooms and book your stay at Cherekh Center'}
               </p>
             )}
           </div>
+
+          {isPage && (
+            <div className="mb-4 flex flex-wrap justify-center gap-2">
+              {[
+                { label: 'Tonight', start: 0, nights: 1 },
+                { label: '2 nights', start: 0, nights: 2 },
+                {
+                  label: 'This weekend',
+                  start: [5, 6].includes(new Date().getDay())
+                    ? 0
+                    : (5 - new Date().getDay() + 7) % 7,
+                  nights: 2,
+                },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => applyStayPreset(preset.start, preset.nights)}
+                  className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:border-resort-cta hover:text-resort-cta"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <form
             key={formInstanceRef.current}
@@ -389,7 +497,7 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
             autoComplete="off"
           >
             <div
-              className={`grid grid-cols-3 lg:grid-cols-4 gap-x-2 gap-y-3 ${
+              className={`grid grid-cols-2 lg:grid-cols-5 gap-x-2 gap-y-3 ${
                 compact ? 'sm:gap-3' : 'sm:gap-4 lg:gap-5'
               }`}
             >
@@ -426,66 +534,136 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
 
               <div className="self-start">
                 <label
-                  htmlFor="home-guests"
+                  htmlFor={isPage ? 'availability-guests' : 'home-guests'}
                   className="flex items-center gap-2 text-sm font-medium text-resort-heading mb-2"
                 >
                   <FaUsers className="hidden sm:block w-4 h-4 text-resort-cta" aria-hidden />
                   Guests
                 </label>
-                <input
-                  id="home-guests"
-                  type="number"
-                  min={1}
-                  max={MAX_GUEST_COUNT}
-                  step={1}
-                  inputMode="numeric"
-                  value={guests}
-                  onChange={(e) => {
-                    const raw = e.target.value
-                    if (raw === '') {
-                      setGuests('')
-                      return
-                    }
-                    if (!/^\d+$/.test(raw)) return
-                    const next = Number(raw)
-                    setGuests(String(Math.max(1, Math.min(MAX_GUEST_COUNT, next))))
-                  }}
-                  onBlur={(e) => {
-                    const next = Number(e.target.value)
-                    if (Number.isNaN(next) || next < 1) {
-                      setGuests('1')
-                      return
-                    }
-                    if (next > MAX_GUEST_COUNT) {
-                      setGuests(String(MAX_GUEST_COUNT))
-                      return
-                    }
-                    setGuests(String(next))
-                  }}
-                  className={`w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-resort-cta focus:border-resort-cta bg-cream ${
-                    compact ? 'p-2.5 text-sm' : 'p-3'
-                  }`}
-                />
+                {isPage ? (
+                  <div className="flex h-[46px] items-center justify-between rounded-lg border border-gray-300 bg-cream px-2">
+                    <button
+                      type="button"
+                      aria-label="Fewer guests"
+                      onClick={() => setGuests(String(Math.max(1, normalizedGuests - 1)))}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-resort-heading hover:bg-white"
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <input
+                      id="availability-guests"
+                      type="number"
+                      min={1}
+                      max={MAX_GUEST_COUNT}
+                      value={guests}
+                      onChange={(e) => {
+                        const raw = e.target.value
+                        if (raw === '') {
+                          setGuests('')
+                          return
+                        }
+                        if (!/^\d+$/.test(raw)) return
+                        setGuests(String(Math.max(1, Math.min(MAX_GUEST_COUNT, Number(raw)))))
+                      }}
+                      className="w-10 bg-transparent text-center text-sm font-medium text-resort-heading focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label="More guests"
+                      onClick={() =>
+                        setGuests(String(Math.min(MAX_GUEST_COUNT, Math.max(1, normalizedGuests) + 1)))
+                      }
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-resort-heading hover:bg-white"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    id="home-guests"
+                    type="number"
+                    min={1}
+                    max={MAX_GUEST_COUNT}
+                    step={1}
+                    inputMode="numeric"
+                    value={guests}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      if (raw === '') {
+                        setGuests('')
+                        return
+                      }
+                      if (!/^\d+$/.test(raw)) return
+                      const next = Number(raw)
+                      setGuests(String(Math.max(1, Math.min(MAX_GUEST_COUNT, next))))
+                    }}
+                    onBlur={(e) => {
+                      const next = Number(e.target.value)
+                      if (Number.isNaN(next) || next < 1) {
+                        setGuests('1')
+                        return
+                      }
+                      if (next > MAX_GUEST_COUNT) {
+                        setGuests(String(MAX_GUEST_COUNT))
+                        return
+                      }
+                      setGuests(String(next))
+                    }}
+                    className={`w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-resort-cta focus:border-resort-cta bg-cream ${
+                      compact ? 'p-2.5 text-sm' : 'p-3'
+                    }`}
+                  />
+                )}
               </div>
 
-              <p className="col-span-3 -mt-1 text-xs text-stone-500 lg:col-span-1 lg:col-start-3 lg:row-start-2 lg:-mt-2">
+              <div className="self-start">
+                <label
+                  htmlFor={isPage ? 'availability-cooling' : 'home-cooling'}
+                  className="mb-2 flex items-center gap-2 text-sm font-medium text-resort-heading"
+                >
+                  Room type
+                </label>
+                <div className="relative">
+                  <select
+                    id={isPage ? 'availability-cooling' : 'home-cooling'}
+                    value={acFilter}
+                    onChange={(e) => setAcFilter(e.target.value as AcFilter)}
+                    className={`w-full appearance-none rounded-lg border border-gray-300 bg-white pr-8 text-resort-heading focus:border-resort-cta focus:outline-none focus:ring-2 focus:ring-resort-cta ${
+                      compact ? 'p-2.5 text-sm' : 'p-3'
+                    }`}
+                  >
+                    <option value="all">Any</option>
+                    <option value="ac">AC</option>
+                    <option value="non-ac">Non-AC</option>
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                    aria-hidden
+                  />
+                </div>
+              </div>
+
+              <p className="col-span-2 -mt-1 text-xs text-stone-500 lg:col-span-4">
                 All rooms sleep up to 4 · double bed 2 (+extra beds) · couple bed 3 (+1 extra bed) ·
                 ৳{EXTRA_GUEST_PRICE.toLocaleString('en-BD')} per extra bed/night
               </p>
 
-              <div
-                className={`col-span-3 flex flex-col lg:col-span-1 lg:col-start-4 lg:row-start-1 ${
-                  compact ? 'lg:pt-7' : 'lg:pt-8'
-                }`}
-              >
+              <div className="col-span-2 self-start lg:col-span-1 lg:col-start-5 lg:row-start-1">
+                <span
+                  className="mb-2 hidden select-none items-center gap-2 text-sm font-medium text-transparent lg:flex"
+                  aria-hidden
+                >
+                  <span className="hidden h-4 w-4 sm:block" />
+                  Search
+                </span>
                 <button
                   type="submit"
                   disabled={!datesValid}
-                  className={`w-full flex items-center justify-center gap-2 bg-resort-cta text-white rounded-lg hover:bg-resort-cta/90 transition-colors font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-                    compact ? 'px-4 py-2.5 text-sm' : 'px-6 py-3 rounded-full shadow-md'
+                  className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-resort-cta bg-resort-cta font-medium text-white transition-colors hover:bg-resort-cta/90 focus:outline-none focus:ring-2 focus:ring-resort-cta disabled:cursor-not-allowed disabled:opacity-50 ${
+                    compact ? 'p-2.5 text-sm' : 'p-3'
                   }`}
                 >
-                  <FaSearch className="w-4 h-4" aria-hidden />
+                  <FaSearch className="h-4 w-4 shrink-0" aria-hidden />
                   Check Availability
                 </button>
               </div>
@@ -590,7 +768,49 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
+                {isPage && (
+                  <div className="mb-5 flex flex-wrap items-center justify-center gap-2">
+                    {(
+                      [
+                        ['all', 'All beds'],
+                        ['double', 'Double'],
+                        ['couple', 'Couple'],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={bedFilter === value}
+                        onClick={() => setBedFilter(value)}
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${
+                          bedFilter === value
+                            ? 'bg-resort-heading text-white'
+                            : 'border border-stone-300 bg-white text-stone-700'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    <select
+                      value={resultSort}
+                      onChange={(e) => setResultSort(e.target.value as ResultSort)}
+                      aria-label="Sort rooms"
+                      className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs text-stone-700"
+                    >
+                      <option value="recommended">Recommended</option>
+                      <option value="price-asc">Price: low to high</option>
+                      <option value="price-desc">Price: high to low</option>
+                    </select>
+                  </div>
+                )}
+
+                {orderedRooms.length === 0 ? (
+                  <p className="mb-6 text-center text-sm text-stone-600">
+                    No rooms match these filters. Choose All rooms to see everything available.
+                  </p>
+                ) : null}
+
+                <div className={`grid gap-3 sm:gap-4 lg:gap-6 ${isPage ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4'}`}>
                   {orderedRooms.map((room) => {
                     const extraFee = (extraGuestsByRoomId[room.id] ?? 0) * EXTRA_GUEST_PRICE
                     return (
@@ -601,7 +821,7 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
                         listPrice={room.listPrice + extraFee}
                         priceSuffix={extraFee > 0 ? 'per night · incl. extra bed' : undefined}
                         type="room"
-                        compact
+                        compact={!isPage}
                         selectable
                         selected={isSelected(room.id)}
                         assignedGuests={guestsByRoomId[room.id]}
@@ -611,7 +831,15 @@ const CheckAvailability = ({ compact = false }: CheckAvailabilityProps) => {
                   })}
                 </div>
 
-                <div className="mt-8 rounded-2xl border border-stone-200 bg-white shadow-sm">
+                {selectedNightlyTotal > 0 && nights > 0 && (
+                  <p className="mt-6 text-center text-sm text-stone-600">
+                    Selected rooms from {formatTaka(selectedNightlyTotal)}/night
+                    {nights > 1 ? ` · about ${formatTaka(selectedNightlyTotal * nights)} for ${nights} nights` : ''}
+                    , before taxes or extras at the desk.
+                  </p>
+                )}
+
+                <div className={`mt-8 rounded-2xl border border-stone-200 bg-white shadow-sm ${isPage ? 'sticky bottom-4 z-20' : ''}`}>
                   <div className="flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-6">
                     <div className="min-w-0">
                       <p className="text-[11px] uppercase tracking-[0.18em] text-stone-500">

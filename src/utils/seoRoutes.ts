@@ -19,6 +19,7 @@ export const isNoIndexPath = (pathname: string): boolean => {
 const STATIC_INDEXABLE_PATHS = new Set([
   '/',
   '/rooms',
+  '/availability',
   '/conference-room',
   '/dining',
   '/experiences',

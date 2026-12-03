@@ -24,6 +24,15 @@ export const pageMeta: Record<string, PageMeta> = {
     ogImage: '/images/CherekhLogoFinal.png',
     ogType: 'website',
   },
+  '/availability': {
+    title: 'Check Room Availability - Cherekh Center Thanchi',
+    description:
+      'See which guest rooms are free at Cherekh Center in Thanchi, Bandarban. Choose dates, compare AC and non-AC rooms, and book your stay.',
+    keywords:
+      'Cherekh Center availability, Thanchi room availability, Bandarban hotel rooms available, book Cherekh Center',
+    canonical: siteUrl('/availability'),
+    ogImage: '/cherekhImages/RoomPhotos/206_1.jpg',
+  },
   '/rooms': {
     title: 'Rooms & Suites - Best Accommodation in Thanchi | Cherekh Center',
     description:

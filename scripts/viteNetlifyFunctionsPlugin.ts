@@ -49,20 +49,23 @@ const writeNetlifyResponse = (
 
 const API_ALIASES: Record<string, string> = {
   '/api/team-members': 'team-members',
+  '/api/guest-assistant': 'guest-assistant',
 }
 
-/** Serves Netlify functions during `vite` dev so Team access works on port 5173. */
-export const netlifyFunctionsDevPlugin = (mode: string): Plugin => {
-  let handler: NetlifyHandler | null = null
+const FUNCTION_NAMES = new Set(Object.values(API_ALIASES))
 
-  const invokeFunction = async (req: IncomingMessage, res: ServerResponse) => {
+/** Serves Netlify functions during `vite` dev so Team access and the chat assistant work on port 5173. */
+export const netlifyFunctionsDevPlugin = (mode: string): Plugin => {
+  const handlers = new Map<string, NetlifyHandler>()
+
+  const invokeFunction = async (name: string, req: IncomingMessage, res: ServerResponse) => {
     try {
+      let handler = handlers.get(name)
       if (!handler) {
-        const moduleUrl = pathToFileURL(
-          `${process.cwd()}/netlify/functions/team-members.mjs`
-        ).href
+        const moduleUrl = pathToFileURL(`${process.cwd()}/netlify/functions/${name}.mjs`).href
         const mod = (await import(moduleUrl)) as { handler: NetlifyHandler }
         handler = mod.handler
+        handlers.set(name, handler)
       }
 
       const body =
@@ -98,21 +101,21 @@ export const netlifyFunctionsDevPlugin = (mode: string): Plugin => {
 
         const apiFunction = API_ALIASES[pathname]
         if (apiFunction) {
-          await invokeFunction(req, res)
+          await invokeFunction(apiFunction, req, res)
           return
         }
 
         if (!pathname.startsWith(FUNCTION_PREFIX)) return next()
 
         const functionName = pathname.slice(FUNCTION_PREFIX.length)
-        if (functionName !== 'team-members') {
+        if (!FUNCTION_NAMES.has(functionName)) {
           res.statusCode = 404
           res.setHeader('Content-Type', 'application/json')
           res.end(JSON.stringify({ error: 'Function not found.' }))
           return
         }
 
-        await invokeFunction(req, res)
+        await invokeFunction(functionName, req, res)
       })
     },
   }

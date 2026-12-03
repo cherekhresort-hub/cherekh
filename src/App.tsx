@@ -8,6 +8,7 @@ import { UrlNormalization } from './components/UrlNormalization'
 // Public marketing pages - loaded on demand
 const Home = lazy(() => import('./pages/Home'))
 const Rooms = lazy(() => import('./pages/Rooms'))
+const Availability = lazy(() => import('./pages/Availability'))
 const RoomDetails = lazy(() => import('./pages/RoomDetails'))
 const ConferenceRoom = lazy(() => import('./pages/ConferenceRoom'))
 const ConferenceRoomBooking = lazy(() => import('./pages/ConferenceRoomBooking'))
@@ -96,6 +97,7 @@ export function AppRoutes() {
                 <Routes>
                   <Route path="/" element={withSuspense(<Home />)} />
                   <Route path="/rooms" element={withSuspense(<Rooms />)} />
+                  <Route path="/availability" element={withSuspense(<Availability />)} />
                   <Route path="/rooms/:id" element={withSuspense(<RoomDetails />)} />
                   <Route path="/conference-room" element={withSuspense(<ConferenceRoom />)} />
                   <Route

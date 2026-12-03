@@ -188,6 +188,7 @@ const writeNetlifyRedirects = (routeList) => {
     '',
     '# Team access API - proxy to Netlify Function (must be before SPA fallback)',
     '/api/team-members  /.netlify/functions/team-members  200',
+    '/api/guest-assistant  /.netlify/functions/guest-assistant  200',
     '',
     '# Client-only routes (admin, auth, thank-you pages)',
     '/admin/*  /index.html  200',

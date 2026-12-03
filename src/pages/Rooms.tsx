@@ -36,7 +36,7 @@ const SORT_OPTIONS: Array<{ value: SortOrder; label: string }> = [
   { value: 'price-desc', label: 'Price: high to low' },
 ]
 
-const FilterGroup = <T extends string>({
+const FilterSelect = <T extends string>({
   label,
   options,
   value,
@@ -47,31 +47,22 @@ const FilterGroup = <T extends string>({
   value: T
   onChange: (value: T) => void
 }) => (
-  <div role="group" aria-label={label} className="flex flex-col gap-1.5">
+  <label className="flex flex-col gap-1.5">
     <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-400">
       {label}
     </span>
-    <div className="flex flex-wrap gap-1.5">
-      {options.map((option) => {
-        const active = option.value === value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(option.value)}
-            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-200 sm:text-sm ${
-              active
-                ? 'bg-resort-heading text-white'
-                : 'border border-stone-300 bg-cream text-stone-700 hover:border-resort-cta hover:text-resort-cta'
-            }`}
-          >
-            {option.label}
-          </button>
-        )
-      })}
-    </div>
-  </div>
+    <select
+      value={value}
+      onChange={(event) => onChange(event.target.value as T)}
+      className="rounded-lg border border-stone-300 bg-cream px-3 py-2 text-sm font-medium text-stone-700 focus:border-resort-cta focus:outline-none"
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  </label>
 )
 
 const SectionHeading = ({
@@ -85,7 +76,9 @@ const SectionHeading = ({
 }) => (
   <div className="mb-6 sm:mb-8">
     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-400">{eyebrow}</p>
-    <h2 className="mt-1 font-serif text-xl font-semibold text-resort-heading sm:text-2xl">{title}</h2>
+    <h1 id="rooms-heading" className="mt-1 font-serif text-xl font-semibold text-resort-heading sm:text-2xl">
+      {title}
+    </h1>
     {description ? <p className="mt-2 text-sm text-stone-600">{description}</p> : null}
   </div>
 )
@@ -130,24 +123,6 @@ const Rooms = () => {
   return (
     <div className="min-h-screen bg-resort-bg">
       <div className="mx-auto max-w-7xl px-4 page-content-inset sm:px-6 lg:px-8">
-        <motion.header
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="mb-8"
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400">
-            Accommodation
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-resort-heading sm:text-4xl">
-            Rooms &amp; suites
-          </h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-stone-600 sm:text-base">
-            Nine comfortable rooms across two floors in the Thanchi hills, each with en-suite bath,
-            garden-view balcony, and complimentary breakfast.
-          </p>
-        </motion.header>
-
         <section aria-labelledby="rooms-heading">
           <SectionHeading
             eyebrow="All rooms"
@@ -156,26 +131,16 @@ const Rooms = () => {
           />
 
           <div className="mb-6 rounded-2xl border border-stone-200/80 bg-cream px-5 py-4 shadow-sm sm:px-6">
-            <div className="flex flex-wrap gap-x-8 gap-y-4">
-              <FilterGroup label="Bed type" options={BED_OPTIONS} value={bedFilter} onChange={setBedFilter} />
-              <FilterGroup label="Air conditioning" options={AC_OPTIONS} value={acFilter} onChange={setAcFilter} />
-              <FilterGroup label="Floor" options={FLOOR_OPTIONS} value={floorFilter} onChange={setFloorFilter} />
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-400">
-                  Sort by
-                </span>
-                <select
-                  value={sortOrder}
-                  onChange={(event) => setSortOrder(event.target.value as SortOrder)}
-                  className="rounded-full border border-stone-300 bg-cream px-3 py-1 text-xs font-medium text-stone-700 focus:border-resort-cta focus:outline-none sm:text-sm"
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <FilterSelect label="Bed type" options={BED_OPTIONS} value={bedFilter} onChange={setBedFilter} />
+              <FilterSelect
+                label="Air conditioning"
+                options={AC_OPTIONS}
+                value={acFilter}
+                onChange={setAcFilter}
+              />
+              <FilterSelect label="Floor" options={FLOOR_OPTIONS} value={floorFilter} onChange={setFloorFilter} />
+              <FilterSelect label="Sort by" options={SORT_OPTIONS} value={sortOrder} onChange={setSortOrder} />
             </div>
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-stone-100 pt-3 text-sm text-stone-600">
               <span aria-live="polite">

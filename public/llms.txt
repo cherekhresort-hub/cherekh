@@ -27,8 +27,9 @@
 
 ## Key pages
 
-- [Home](https://cherekhcenter.com/): Overview, featured rooms, availability
+- [Home](https://cherekhcenter.com/): Overview and featured rooms
 - [Rooms & suites](https://cherekhcenter.com/rooms): All room types with pricing and photos
+- [Check availability](https://cherekhcenter.com/availability): See which rooms are free for chosen dates, compare AC and non-AC, then book
 - [Book now](https://cherekhcenter.com/booking): Direct online reservation
 - [Dining](https://cherekhcenter.com/dining): Cherekh Restaurant menu (Bangla, local tribal, international)
 - [Conference room](https://cherekhcenter.com/conference-room): Events and meetings for 80-100 guests

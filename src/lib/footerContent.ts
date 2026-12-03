@@ -42,6 +42,7 @@ export const buildFooterContent = (contact: ResortContact): FooterContent => ({
       links: [
         { name: 'Home', href: '/', icon: 'home' },
         { name: 'Rooms & Suites', href: '/rooms', icon: 'bed' },
+        { name: 'Availability', href: '/availability', icon: 'calendar' },
         { name: 'Book your stay', href: '/booking', icon: 'calendar' },
         { name: 'Dining', href: '/dining', icon: 'utensils' },
         { name: 'Experiences', href: '/experiences', icon: 'hiking' },
@@ -57,30 +58,7 @@ export const buildFooterContent = (contact: ResortContact): FooterContent => ({
         { name: contact.phoneDisplay, href: contact.telHref, icon: 'phone' },
         { name: contact.email, href: contact.mailtoHref, icon: 'email' },
         { name: 'WhatsApp', href: contact.whatsappHref, external: true, icon: 'whatsapp' },
-        { name: 'Contact form', href: '/contact', icon: 'contact' },
-      ],
-    },
-    {
-      title: 'Visit',
-      links: [
-        {
-          name: contact.address,
-          href: contact.location.mapsPlaceUrl,
-          external: true,
-          icon: 'map-pin',
-        },
-        {
-          name: 'Get directions',
-          href: contact.location.mapsDirectionsUrl,
-          external: true,
-          icon: 'directions',
-        },
-        {
-          name: 'View on Google Maps',
-          href: contact.location.mapsPlaceUrl,
-          external: true,
-          icon: 'map',
-        },
+        { name: 'Contact', href: '/contact', icon: 'contact' },
       ],
     },
     {

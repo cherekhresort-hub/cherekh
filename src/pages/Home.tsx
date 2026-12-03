@@ -109,12 +109,7 @@ const Home = () => {
             ))}
           </div>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button
-              to={bookingHref}
-              onClick={persistSelectedRooms}
-              variant="primary"
-              className="text-sm px-6 py-2.5"
-            >
+            <Button to="/availability" variant="primary" className="text-sm px-6 py-2.5">
               Check availability
             </Button>
             <Button to="/rooms" variant="outline" className="text-sm px-5 py-2">

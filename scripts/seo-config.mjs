@@ -67,6 +67,15 @@ export const STATIC_PAGE_META = {
     priority: '1.0',
     changefreq: 'daily',
   },
+  '/availability': {
+    title: 'Check Room Availability - Cherekh Center Thanchi',
+    crawlHeading: 'Check Room Availability',
+    description:
+      'See which guest rooms are free at Cherekh Center in Thanchi, Bandarban. Choose dates, compare rooms, and book your stay.',
+    ogImage: '/cherekhImages/RoomPhotos/206_1.jpg',
+    priority: '0.9',
+    changefreq: 'daily',
+  },
   '/rooms': {
     title: 'Rooms & Suites - Best Accommodation in Thanchi | Cherekh Center',
     crawlHeading: 'Rooms & Suites',
@@ -265,6 +274,7 @@ export const CRAWL_NAV_LINKS = [
   { path: '/', label: 'Home' },
   { path: '/about', label: 'About' },
   { path: '/rooms', label: 'Rooms' },
+  { path: '/availability', label: 'Availability' },
   { path: '/booking', label: 'Book Now' },
   { path: '/conference-room', label: 'Community Center' },
   { path: '/dining', label: 'Dining' },

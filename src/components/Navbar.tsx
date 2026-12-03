@@ -24,12 +24,10 @@ const Navbar = () => {
   }, [location])
 
   const navLinks = [
-    { path: '/about', label: 'About' },
     { path: '/rooms', label: 'Rooms & Suites' },
+    { path: '/availability', label: 'Availability' },
     { path: '/conference-room', label: 'Conference Room' },
     { path: '/dining', label: 'Dining' },
-    { path: '/experiences', label: 'Experiences' },
-    { path: '/contact', label: 'Contact' },
   ]
 
   const logoClassName = `h-full w-full object-contain object-left transition-all duration-300 ${
