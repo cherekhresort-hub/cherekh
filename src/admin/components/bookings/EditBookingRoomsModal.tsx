@@ -13,7 +13,7 @@ import {
   type Booking,
   type BookingRoomLine,
 } from '../../../utils/bookings'
-import { getRoomAvailabilityIssues } from '../../../utils/rooms'
+import { getEffectiveRoomCapacities, getRoomAvailabilityIssues } from '../../../utils/rooms'
 import { describeAvailabilityIssues } from '../../utils/roomAvailabilityMessage'
 import { BookingPersistError } from '../../../lib/bookingsStore'
 import {
@@ -59,6 +59,7 @@ export const EditBookingRoomsModal = ({
   const { canEditPricing } = useAuth()
   const [lines, setLines] = useState<RoomBookingLine[]>(() => linesFromBooking(booking))
   const [bookedRoomIds, setBookedRoomIds] = useState<Set<string>>(() => new Set())
+  const [roomCapacities, setRoomCapacities] = useState<Map<string, number>>(() => new Map())
   const [checkingAvailability, setCheckingAvailability] = useState(false)
   const [amountOverride, setAmountOverride] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -77,10 +78,11 @@ export const EditBookingRoomsModal = ({
     if (!open) return
     let cancelled = false
     setCheckingAvailability(true)
-    void Promise.all(
-      bookableRoomCatalog()
-        .filter((room) => !room.isConference)
-        .map(async (room) => {
+    const guestRooms = bookableRoomCatalog().filter((room) => !room.isConference)
+    void Promise.all([
+      getEffectiveRoomCapacities(guestRooms.map((room) => room.id)),
+      Promise.all(
+        guestRooms.map(async (room) => {
           const issues = await getRoomAvailabilityIssues(
             booking.checkIn,
             booking.checkOut,
@@ -91,9 +93,12 @@ export const EditBookingRoomsModal = ({
             ? room.id
             : null
         })
-    )
-      .then((ids) => {
-        if (!cancelled) setBookedRoomIds(new Set(ids.filter((id): id is string => id !== null)))
+      ),
+    ])
+      .then(([capacities, ids]) => {
+        if (cancelled) return
+        setRoomCapacities(capacities)
+        setBookedRoomIds(new Set(ids.filter((id): id is string => id !== null)))
       })
       .finally(() => {
         if (!cancelled) setCheckingAvailability(false)
@@ -102,6 +107,9 @@ export const EditBookingRoomsModal = ({
       cancelled = true
     }
   }, [open, booking.id, booking.checkIn, booking.checkOut])
+
+  const capacityFor = (roomType: string, fallback: number): number =>
+    roomCapacities.get(roomType) ?? fallback
 
   const originalRooms = useMemo(() => getBookingRooms(booking), [booking])
   const nextRooms = useMemo(() => toBookingRooms(lines), [lines])
@@ -162,7 +170,8 @@ export const EditBookingRoomsModal = ({
     const value = parseInt(raw, 10)
     if (Number.isNaN(value) || value < 0) return
     const next = { ...line, [field]: value }
-    const capacity = getBookableRoomRef(line.roomType)?.capacity ?? 10
+    const catalogCapacity = getBookableRoomRef(line.roomType)?.capacity ?? 10
+    const capacity = capacityFor(line.roomType, catalogCapacity)
     if (getLineTotalGuests(next) > capacity) return
     updateLine(lineId, { [field]: value })
   }
@@ -209,7 +218,25 @@ export const EditBookingRoomsModal = ({
       onClose()
     } catch (e) {
       if (e instanceof BookingPersistError) {
-        setError(e.message)
+        try {
+          const issues = await getRoomAvailabilityIssues(
+            booking.checkIn,
+            booking.checkOut,
+            nextRooms.map((line) => line.roomType),
+            {
+              excludeBookingId: booking.id,
+              lines: nextRooms.map(({ roomType, adults, children }) => ({
+                roomType,
+                adults,
+                children,
+              })),
+              conferenceEventDates: booking.eventDates,
+            }
+          )
+          setError(issues.length > 0 ? describeAvailabilityIssues(issues) : e.message)
+        } catch {
+          setError(e.message)
+        }
       } else {
         console.error(e)
         setError('Could not save the room change. Please try again.')
@@ -307,7 +334,7 @@ export const EditBookingRoomsModal = ({
                       <Input
                         type="number"
                         min={1}
-                        max={roomRef.capacity}
+                        max={capacityFor(roomRef.id, roomRef.capacity)}
                         value={line.adults || ''}
                         onChange={(e) => handleGuestChange(line.id, 'adults', e.target.value)}
                       />
@@ -317,7 +344,7 @@ export const EditBookingRoomsModal = ({
                         <Input
                           type="number"
                           min={0}
-                          max={Math.max(0, roomRef.capacity - line.adults)}
+                          max={Math.max(0, capacityFor(roomRef.id, roomRef.capacity) - line.adults)}
                           value={line.children || ''}
                           onChange={(e) => handleGuestChange(line.id, 'children', e.target.value)}
                         />

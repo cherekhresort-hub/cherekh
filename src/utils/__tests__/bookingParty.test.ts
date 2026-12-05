@@ -17,36 +17,36 @@ const option = (value: string, includedGuests: number, capacity: number): RoomOp
 
 describe('rebalanceLinesToCapacity', () => {
   it('moves overflow beyond room maximum into rooms with spare bed space', () => {
-    const lines = [createRoomLine('103', 5, 0), createRoomLine('104', 2, 0), createRoomLine('105', 2, 0)]
+    const lines = [createRoomLine('103', 6, 0), createRoomLine('104', 2, 0), createRoomLine('105', 2, 0)]
     const result = rebalanceLinesToCapacity(lines, [
-      option('103', 2, 4),
-      option('104', 2, 4),
-      option('105', 3, 4),
+      option('103', 2, 5),
+      option('104', 2, 5),
+      option('105', 3, 5),
     ])
     expect(result.map((l) => [l.roomType, l.adults + l.children])).toEqual([
-      ['103', 4],
+      ['103', 5],
       ['104', 2],
       ['105', 3],
     ])
   })
 
   it('prefers filling couple bed occupancy when absorbing overflow', () => {
-    const lines = [createRoomLine('103', 5, 0), createRoomLine('105', 2, 0), createRoomLine('104', 1, 0)]
+    const lines = [createRoomLine('103', 6, 0), createRoomLine('105', 2, 0), createRoomLine('104', 1, 0)]
     const result = rebalanceLinesToCapacity(lines, [
-      option('103', 2, 4),
-      option('104', 2, 4),
-      option('105', 3, 4),
+      option('103', 2, 5),
+      option('104', 2, 5),
+      option('105', 3, 5),
     ])
     expect(result.map((l) => [l.roomType, l.adults + l.children])).toEqual([
-      ['103', 4],
+      ['103', 5],
       ['105', 3],
       ['104', 1],
     ])
   })
 })
 
-const double = (id: string) => ({ id, includedGuests: 2, capacity: 4 })
-const couple = (id: string) => ({ id, includedGuests: 3, capacity: 4 })
+const double = (id: string) => ({ id, includedGuests: 2, capacity: 5 })
+const couple = (id: string) => ({ id, includedGuests: 3, capacity: 5 })
 
 describe('allocateGuestsToRooms', () => {
   it('uses bed occupancy while rooms are left', () => {
@@ -60,9 +60,9 @@ describe('allocateGuestsToRooms', () => {
 
   it('adds overflow guests with extra beds once every bed is full', () => {
     const rooms = [couple('105'), double('103'), couple('205')]
-    expect(allocateGuestsToRooms(10, 0, rooms)).toEqual([
-      { id: '105', guests: 4 },
-      { id: '205', guests: 4 },
+    expect(allocateGuestsToRooms(12, 0, rooms)).toEqual([
+      { id: '105', guests: 5 },
+      { id: '205', guests: 5 },
       { id: '103', guests: 2 },
     ])
   })
@@ -80,11 +80,11 @@ describe('allocateGuestsToRooms', () => {
     expect(allocateGuestsToRooms(3, 0, [couple('206')])).toEqual([{ id: '206', guests: 3 }])
   })
 
-  it('puts 4 guests in a couple room using one extra bed', () => {
-    expect(allocateGuestsToRooms(4, 0, [couple('206')])).toEqual([{ id: '206', guests: 4 }])
+  it('puts 5 guests in a couple room using extra beds', () => {
+    expect(allocateGuestsToRooms(5, 0, [couple('206')])).toEqual([{ id: '206', guests: 5 }])
   })
 
   it('returns nothing when the party exceeds every room maximum', () => {
-    expect(allocateGuestsToRooms(9, 0, [couple('105'), double('103')])).toEqual([])
+    expect(allocateGuestsToRooms(11, 0, [couple('105'), double('103')])).toEqual([])
   })
 })

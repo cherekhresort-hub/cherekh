@@ -36,8 +36,8 @@ const formatDayLabel = (iso: string, options: Intl.DateTimeFormatOptions) =>
 
 const DAY_COLUMNS: ExportColumn<DayRow>[] = [
   { header: 'Date', value: (r) => r.date },
-  { header: 'Check-ins', value: (r) => r.checkIns, total: true },
-  { header: 'Check-outs', value: (r) => r.checkOuts, total: true },
+  { header: 'Rooms checked in', value: (r) => r.checkIns, total: true },
+  { header: 'Rooms checked out', value: (r) => r.checkOuts, total: true },
   { header: 'Rooms occupied', value: (r) => r.roomsOccupied, total: true },
   { header: 'Occupancy %', value: (r) => r.occupancy },
   { header: 'New bookings', value: (r) => r.newBookings, total: true },
@@ -101,9 +101,9 @@ export const DailyAnalytics = ({ bookings, guestRoomCount, range, rangeLabel }: 
       const guestRooms = getBookingRooms(booking).filter((line) => line.roomType !== CONFERENCE_ROOM_ID)
       if (guestRooms.length > 0) {
         const checkIn = byDay.get(booking.checkIn)
-        if (checkIn) checkIn.checkIns += 1
+        if (checkIn) checkIn.checkIns += guestRooms.length
         const checkOut = byDay.get(booking.checkOut)
-        if (checkOut) checkOut.checkOuts += 1
+        if (checkOut) checkOut.checkOuts += guestRooms.length
       }
     })
 
@@ -230,8 +230,8 @@ export const DailyAnalytics = ({ bookings, guestRoomCount, range, rangeLabel }: 
         <div className="mb-4">
           <CardTitle>Daily revenue &amp; occupancy</CardTitle>
           <CardDescription>
-            Room revenue spreads each booking&apos;s total across its nights · collected is payments
-            minus refunds on that day
+            Revenue earned spreads each booking&apos;s total (rooms, food and extras) across its nights ·
+            collected is payments minus refunds on that day
           </CardDescription>
         </div>
         <DailyActivityChart data={chartData} />
@@ -243,11 +243,11 @@ export const DailyAnalytics = ({ bookings, guestRoomCount, range, rangeLabel }: 
             <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_#E7E5E4]">
               <tr className="text-left text-[11px] uppercase tracking-wide text-stone-500">
                 <th className="px-4 py-2.5 font-medium">Date</th>
-                <th className="px-3 py-2.5 font-medium text-right">Check-ins</th>
-                <th className="px-3 py-2.5 font-medium text-right">Check-outs</th>
+                <th className="px-3 py-2.5 font-medium text-right" title="Rooms checking in">Check-ins</th>
+                <th className="px-3 py-2.5 font-medium text-right" title="Rooms checking out">Check-outs</th>
                 <th className="px-3 py-2.5 font-medium text-right">Occupied</th>
                 <th className="px-3 py-2.5 font-medium text-right">New bookings</th>
-                <th className="px-3 py-2.5 font-medium text-right">Room revenue</th>
+                <th className="px-3 py-2.5 font-medium text-right">Revenue earned</th>
                 <th className="px-3 py-2.5 font-medium text-right">Collected</th>
                 <th className="px-4 py-2.5 font-medium text-right">Refunds</th>
               </tr>

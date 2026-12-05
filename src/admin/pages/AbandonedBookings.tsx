@@ -1,36 +1,60 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Trash2, UserRoundSearch } from 'lucide-react'
+import { Mail, Phone, Trash2, UserRoundSearch } from 'lucide-react'
 import { TopBar } from '../components/layout/TopBar'
 import { Tabs } from '../components/ui/Tabs'
 import { Card } from '../components/ui/Card'
 import { Select } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
+import { Avatar } from '../components/ui/Avatar'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageSkeleton } from '../components/ui/Skeleton'
 import { useToast } from '../components/ui/Toast'
 import { useBookingDrafts } from '../hooks/useBookingDrafts'
 import { useAuth } from '../../contexts/AuthProvider'
-import type { BookingDraftStatus } from '../../lib/bookingDrafts'
+import type { BookingDraft, BookingDraftStatus } from '../../lib/bookingDrafts'
 import { confirmDelete } from '../utils/confirmDelete'
 import { cn } from '../utils/cn'
 import { formatAttributionLabel } from '../../utils/attribution'
+import { formatStayRange, formatShortDate, relativeFromNow } from '../utils/date'
 
 type Filter = 'all' | BookingDraftStatus
 
-const formatDateTime = (iso: string): string =>
-  new Date(iso).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-
 const statusTone: Record<BookingDraftStatus, string> = {
-  open: 'text-amber-700 bg-amber-50 border-amber-200',
-  contacted: 'text-sky-700 bg-sky-50 border-sky-200',
-  converted: 'text-forest-700 bg-forest-50 border-forest-200',
+  open: 'text-amber-800 bg-amber-50 border-amber-200',
+  contacted: 'text-sky-800 bg-sky-50 border-sky-200',
+  converted: 'text-forest-800 bg-forest-50 border-forest-200',
   closed: 'text-stone-600 bg-stone-50 border-stone-200',
+}
+
+const emptyCopy: Record<Filter, { title: string; description: string }> = {
+  open: {
+    title: 'No open abandoned bookings',
+    description: 'Guests who start a booking and leave without submitting will appear here.',
+  },
+  contacted: {
+    title: 'No contacted drafts',
+    description: 'Move an open draft here after you’ve reached out to the guest.',
+  },
+  converted: {
+    title: 'No converted drafts',
+    description: 'Mark a draft converted once it becomes a confirmed booking.',
+  },
+  closed: {
+    title: 'No closed drafts',
+    description: 'Closed drafts are ones you no longer need to follow up on.',
+  },
+  all: {
+    title: 'No abandoned bookings',
+    description:
+      'When someone types a phone or email on the booking form and leaves without submitting, they will appear here.',
+  },
+}
+
+const stayLabel = (draft: BookingDraft): string => {
+  if (draft.checkIn && draft.checkOut) return formatStayRange(draft.checkIn, draft.checkOut)
+  if (draft.checkIn || draft.checkOut) return formatShortDate(draft.checkIn ?? draft.checkOut ?? '')
+  return '—'
 }
 
 const AbandonedBookings = () => {
@@ -143,6 +167,8 @@ const AbandonedBookings = () => {
     }
   }
 
+  const empty = emptyCopy[filter]
+
   return (
     <>
       <TopBar
@@ -177,164 +203,198 @@ const AbandonedBookings = () => {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<UserRoundSearch className="w-6 h-6" />}
-            title="No abandoned bookings"
-            description="When someone types a phone or email on the booking form and leaves without submitting, they will appear here."
+            title={empty.title}
+            description={empty.description}
           />
         ) : (
           <Card padded={false} className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-cream/85 backdrop-blur z-10">
-                  <tr className="text-left text-xs uppercase tracking-wide text-stone-500">
-                    <th className="py-3 px-4 font-medium">Guest</th>
-                    <th className="py-3 px-4 font-medium">Phone</th>
-                    <th className="py-3 px-4 font-medium hidden md:table-cell">Email</th>
+                <thead className="sticky top-0 bg-cream/90 backdrop-blur z-10">
+                  <tr className="text-left text-[11px] uppercase tracking-wide text-stone-500 border-b border-stone-100">
+                    <th className="py-3 px-5 font-medium">Guest</th>
+                    <th className="py-3 px-4 font-medium">Contact</th>
                     <th className="py-3 px-4 font-medium">Stay</th>
                     <th className="py-3 px-4 font-medium">Rooms</th>
                     <th className="py-3 px-4 font-medium hidden lg:table-cell">Source</th>
                     <th className="py-3 px-4 font-medium">Status</th>
                     <th className="py-3 px-4 font-medium hidden xl:table-cell">Updated</th>
-                    <th className="py-3 px-4 font-medium text-right">Actions</th>
+                    <th className="py-3 px-5 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {filtered.map((draft) => (
-                    <tr
-                      key={draft.id}
-                      id={`draft-${draft.id}`}
-                      className={cn(
-                        'hover:bg-cream/50 transition-colors',
-                        highlightId === draft.id && 'bg-forest-50/70'
-                      )}
-                    >
-                      <td className="py-3 px-4 min-w-[9rem]">
-                        <p className="font-medium text-forest-700 truncate max-w-[12rem]">
-                          {draft.name.trim() || 'Name not entered'}
-                        </p>
-                        {draft.specialRequests ? (
-                          <p className="text-xs text-stone-500 truncate max-w-[14rem] mt-0.5">
-                            {draft.specialRequests}
-                          </p>
-                        ) : null}
-                        <p className="md:hidden text-xs text-stone-500 truncate max-w-[14rem] mt-0.5">
-                          {draft.email || 'No email'}
-                        </p>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {draft.phone ? (
-                          <a href={`tel:${draft.phone}`} className="text-forest-700 hover:underline">
-                            {draft.phone}
-                          </a>
-                        ) : (
-                          <span className="text-stone-400">—</span>
+                  {filtered.map((draft) => {
+                    const displayName = draft.name.trim() || 'Guest not named'
+                    const source = formatAttributionLabel(draft.attribution)
+
+                    return (
+                      <tr
+                        key={draft.id}
+                        id={`draft-${draft.id}`}
+                        className={cn(
+                          'hover:bg-cream/50 transition-colors align-top',
+                          highlightId === draft.id && 'bg-forest-50/70'
                         )}
-                      </td>
-                      <td className="py-3 px-4 hidden md:table-cell max-w-[14rem]">
-                        {draft.email ? (
-                          <a
-                            href={`mailto:${draft.email}`}
-                            className="text-forest-700 hover:underline truncate block"
-                          >
-                            {draft.email}
-                          </a>
-                        ) : (
-                          <span className="text-stone-400">—</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-stone-700">
-                        {draft.checkIn && draft.checkOut
-                          ? `${draft.checkIn} → ${draft.checkOut}`
-                          : '—'}
-                      </td>
-                      <td className="py-3 px-4 text-stone-700 whitespace-normal">
-                        {draft.rooms.length === 0 ? (
-                          <span className="text-stone-400">—</span>
-                        ) : (
-                          <ul className="space-y-0.5">
-                            {draft.rooms.map((room, index) => {
-                              const guests = room.adults + room.children
-                              return (
-                                <li key={`${draft.id}-room-${index}`}>
-                                  {room.roomName || room.roomType || 'Room'}
-                                  <span className="text-stone-500">
-                                    {' '}
-                                    · {guests} guest{guests === 1 ? '' : 's'}
-                                    {room.children > 0
-                                      ? ` (${room.adults}A · ${room.children}C)`
-                                      : ''}
-                                  </span>
-                                </li>
-                              )
-                            })}
-                          </ul>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 hidden lg:table-cell max-w-[12rem]">
-                        {formatAttributionLabel(draft.attribution) ? (
-                          <div>
-                            <p className="text-stone-700">
-                              {formatAttributionLabel(draft.attribution)}
-                            </p>
-                            {draft.attribution.landingPath ? (
-                              <p className="text-[11px] text-stone-400 mt-0.5">
-                                {draft.attribution.landingPath}
-                              </p>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <span className="text-stone-400">Direct</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span
-                          className={cn(
-                            'inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium border capitalize',
-                            statusTone[draft.status]
-                          )}
-                        >
-                          {draft.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 hidden xl:table-cell whitespace-nowrap text-stone-500 text-xs">
-                        {formatDateTime(draft.updatedAt)}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                          <Select
-                            value={draft.status}
-                            disabled={updatingId === draft.id}
-                            onChange={(e) =>
-                              void onStatusChange(draft.id, e.target.value as BookingDraftStatus)
-                            }
-                            aria-label={`Status for ${draft.name || draft.phone || draft.email}`}
-                            className="w-auto min-w-[8.5rem]"
-                          >
-                            <option value="open">Open</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="converted">Converted</option>
-                            <option value="closed">Closed</option>
-                          </Select>
-                          {isAdmin && (
-                            <Button
-                              variant="ghost"
+                      >
+                        <td className="py-3.5 px-5 min-w-[12rem]">
+                          <div className="flex items-start gap-3">
+                            <Avatar
+                              name={draft.name.trim() || 'Guest'}
                               size="sm"
-                              className="text-red-600 hover:bg-red-50"
-                              leftIcon={<Trash2 className="w-3.5 h-3.5" />}
-                              disabled={deletingId === draft.id}
-                              onClick={() =>
-                                void onDelete(
-                                  draft.id,
-                                  draft.name.trim() || draft.phone || draft.email || 'this draft'
+                              color="#8A6A2F"
+                              className="mt-0.5"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-medium text-forest-700 truncate max-w-[14rem]">
+                                {displayName}
+                              </p>
+                              {draft.specialRequests ? (
+                                <p className="text-xs text-stone-500 whitespace-pre-wrap mt-0.5 max-w-[18rem]">
+                                  {draft.specialRequests}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4 min-w-[9rem]">
+                          <div className="space-y-1">
+                            {draft.phone ? (
+                              <a
+                                href={`tel:${draft.phone}`}
+                                className="inline-flex items-center gap-1.5 text-forest-700 hover:underline"
+                              >
+                                <Phone className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                                <span className="whitespace-nowrap">{draft.phone}</span>
+                              </a>
+                            ) : (
+                              <span className="text-stone-400 text-xs">No phone</span>
+                            )}
+                            {draft.email ? (
+                              <a
+                                href={`mailto:${draft.email}`}
+                                className="flex items-center gap-1.5 text-xs text-stone-600 hover:text-forest-700 hover:underline min-w-0 max-w-[12rem]"
+                              >
+                                <Mail className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                                <span className="truncate">{draft.email}</span>
+                              </a>
+                            ) : (
+                              <span className="block text-stone-400 text-xs">No email</span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4 whitespace-nowrap text-stone-700">
+                          {stayLabel(draft)}
+                        </td>
+
+                        <td className="py-3.5 px-4 text-stone-700 min-w-[10rem]">
+                          {draft.rooms.length === 0 ? (
+                            <span className="text-stone-400">—</span>
+                          ) : (
+                            <ul className="space-y-1">
+                              {draft.rooms.map((room, index) => {
+                                const guests = room.adults + room.children
+                                return (
+                                  <li key={`${draft.id}-room-${index}`} className="leading-snug">
+                                    <span className="font-medium text-forest-700">
+                                      {room.roomName || room.roomType || 'Room'}
+                                    </span>
+                                    <span className="text-stone-500 text-xs">
+                                      {' '}
+                                      · {guests} guest{guests === 1 ? '' : 's'}
+                                      {room.children > 0
+                                        ? ` (${room.adults}A · ${room.children}C)`
+                                        : ''}
+                                    </span>
+                                  </li>
                                 )
-                              }
-                            >
-                              Delete
-                            </Button>
+                              })}
+                            </ul>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+
+                        <td className="py-3.5 px-4 hidden lg:table-cell max-w-[12rem]">
+                          {source ? (
+                            <div>
+                              <p className="text-stone-700 truncate">{source}</p>
+                              {draft.attribution.landingPath ? (
+                                <p className="text-[11px] text-stone-400 mt-0.5 truncate">
+                                  {draft.attribution.landingPath}
+                                </p>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <span className="text-stone-400">Direct</span>
+                          )}
+                        </td>
+
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={cn(
+                              'inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-medium border capitalize',
+                              statusTone[draft.status]
+                            )}
+                          >
+                            {draft.status}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-4 hidden xl:table-cell whitespace-nowrap text-stone-500 text-xs">
+                          {relativeFromNow(draft.updatedAt)}
+                        </td>
+
+                        <td className="py-3.5 px-5">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {draft.phone ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="hidden sm:inline-flex"
+                                leftIcon={<Phone className="w-3.5 h-3.5" />}
+                                onClick={() => {
+                                  window.location.href = `tel:${draft.phone}`
+                                }}
+                              >
+                                Call
+                              </Button>
+                            ) : null}
+                            <Select
+                              value={draft.status}
+                              disabled={updatingId === draft.id}
+                              onChange={(e) =>
+                                void onStatusChange(draft.id, e.target.value as BookingDraftStatus)
+                              }
+                              aria-label={`Status for ${draft.name || draft.phone || draft.email}`}
+                              className="w-auto min-w-[8.5rem] h-8 text-xs rounded-lg"
+                            >
+                              <option value="open">Open</option>
+                              <option value="contacted">Contacted</option>
+                              <option value="converted">Converted</option>
+                              <option value="closed">Closed</option>
+                            </Select>
+                            {isAdmin && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-red-600 hover:bg-red-50"
+                                leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                                disabled={deletingId === draft.id}
+                                onClick={() =>
+                                  void onDelete(
+                                    draft.id,
+                                    draft.name.trim() || draft.phone || draft.email || 'this draft'
+                                  )
+                                }
+                              >
+                                Delete
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

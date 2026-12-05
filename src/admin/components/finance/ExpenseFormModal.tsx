@@ -75,7 +75,6 @@ export const ExpenseFormModal = ({ open, initialMode = 'quick', data, onClose, o
   const [supplierId, setSupplierId] = useState('')
   const [newSupplierName, setNewSupplierName] = useState('')
   const [payeeName, setPayeeName] = useState('')
-  const [departmentId, setDepartmentId] = useState('')
   const [projectId, setProjectId] = useState('')
   const [phase, setPhase] = useState('operating')
   const [description, setDescription] = useState('')
@@ -113,7 +112,6 @@ export const ExpenseFormModal = ({ open, initialMode = 'quick', data, onClose, o
     setSupplierId('')
     setNewSupplierName('')
     setPayeeName('')
-    setDepartmentId('')
     setProjectId('')
     setPhase('operating')
     setDescription('')
@@ -230,7 +228,7 @@ export const ExpenseFormModal = ({ open, initialMode = 'quick', data, onClose, o
         dueDate: dueDate || null,
         supplierId: resolvedSupplierId,
         payeeName: payeeName.trim() || (hasStaffAdvance && !resolvedSupplierId ? borrowerDisplayName : undefined) || undefined,
-        departmentId: departmentId || null,
+        departmentId: null,
         projectId: projectId || null,
         phase,
         description: description.trim() || undefined,
@@ -302,8 +300,6 @@ export const ExpenseFormModal = ({ open, initialMode = 'quick', data, onClose, o
     }
   }
 
-  const activeDepartments = data.departments.filter((d) => d.active)
-
   return (
     <Modal
       open={open}
@@ -353,7 +349,14 @@ export const ExpenseFormModal = ({ open, initialMode = 'quick', data, onClose, o
             <Input type="date" value={txnDate} onChange={(e) => setTxnDate(e.target.value)} />
           </Field>
           <Field label="Supplier / paid to">
-            <Select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+            <Select
+              value={supplierId}
+              onChange={(e) => {
+                const next = e.target.value
+                setSupplierId(next)
+                if (next && next !== '__new') setPayeeName('')
+              }}
+            >
               <option value="">— None / not a regular supplier —</option>
               {data.suppliers
                 .filter((s) => s.active)
@@ -369,21 +372,11 @@ export const ExpenseFormModal = ({ open, initialMode = 'quick', data, onClose, o
             <Field label="New supplier name" required>
               <Input value={newSupplierName} onChange={(e) => setNewSupplierName(e.target.value)} />
             </Field>
-          ) : (
+          ) : !supplierId ? (
             <Field label="Recipient name" hint="If not a listed supplier">
               <Input value={payeeName} onChange={(e) => setPayeeName(e.target.value)} />
             </Field>
-          )}
-          <Field label="Department">
-            <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-              <option value="">— Not set —</option>
-              {activeDepartments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          ) : null}
         </div>
 
         {/* Line items */}

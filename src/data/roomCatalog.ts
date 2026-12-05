@@ -128,7 +128,7 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 4000,
-    features: ['Non-AC', 'Couple Bed', 'Up to 4 Guests'],
+    features: ['Non-AC', 'Couple Bed', 'Up to 5 Guests'],
     listedOnWebsite: false,
   },
   {
@@ -137,7 +137,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 5 Guests'],
   },
   {
     roomNumber: '104',
@@ -145,7 +145,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 5 Guests'],
   },
   {
     roomNumber: '105',
@@ -153,7 +153,7 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 3000,
-    features: ['AC', 'Couple Bed', 'Up to 4 Guests'],
+    features: ['AC', 'Couple Bed', 'Up to 5 Guests'],
     extraAmenities: ['Air Conditioning'],
   },
   {
@@ -162,7 +162,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 5 Guests'],
   },
   {
     roomNumber: '202',
@@ -170,7 +170,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 5 Guests'],
   },
   {
     roomNumber: '203',
@@ -178,7 +178,7 @@ const roomSpecs: Array<{
     bedType: 'Double Bed',
     bedCategory: 'double',
     price: 3000,
-    features: ['Non-AC', 'Double Bed', 'Up to 4 Guests'],
+    features: ['Non-AC', 'Double Bed', 'Up to 5 Guests'],
   },
   {
     roomNumber: '204',
@@ -186,7 +186,7 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 2500,
-    features: ['Non-AC', 'Couple Bed', 'Up to 4 Guests'],
+    features: ['Non-AC', 'Couple Bed', 'Up to 5 Guests'],
   },
   {
     roomNumber: '205',
@@ -194,7 +194,7 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 3500,
-    features: ['AC', 'Couple Bed', 'Up to 4 Guests'],
+    features: ['AC', 'Couple Bed', 'Up to 5 Guests'],
     extraAmenities: ['Air Conditioning'],
   },
   {
@@ -203,27 +203,27 @@ const roomSpecs: Array<{
     bedType: 'Couple Bed',
     bedCategory: 'couple',
     price: 4000,
-    features: ['AC', 'Couple Bed', 'Hill View', 'Up to 4 Guests'],
+    features: ['AC', 'Couple Bed', 'Hill View', 'Up to 5 Guests'],
     extraAmenities: ['Air Conditioning', 'Premium Hill View'],
   },
 ]
 
 /** Max guests per room (with extra beds). Bed base occupancy differs by bed type. */
-export const ROOM_MAX_CAPACITY = 4
+export const ROOM_MAX_CAPACITY = 5
 
 const getGuestPolicy = (bedCategory: RoomBedCategory) => {
   if (bedCategory === 'double') {
-    // Double bed sleeps 2; guests 3–4 need an extra bed each (৳1,000/night).
+    // Double bed sleeps 2; guests 3–5 need an extra bed each (৳1,000/night).
     return {
       includedGuests: 2,
-      maxExtraGuests: 2,
+      maxExtraGuests: 3,
     }
   }
 
-  // Couple bed sleeps 3; the 4th guest needs one extra bed (৳1,000/night).
+  // Couple bed sleeps 3; guests 4–5 need an extra bed each (৳1,000/night).
   return {
     includedGuests: 3,
-    maxExtraGuests: 1,
+    maxExtraGuests: 2,
   }
 }
 
@@ -231,8 +231,8 @@ const buildDescription = (roomNumber: string, label: string, floor: number, bedC
   const floorLabel = floor === 1 ? 'ground floor' : 'second floor'
   const guestNote =
     bedCategory === 'double'
-      ? 'Complimentary breakfast is included for every guest. The double bed sleeps 2; up to 2 extra beds are available at ৳1,000 each per night (max 4 guests). Children under 12 are not charged for an extra bed.'
-      : 'Complimentary breakfast is included for every guest. The couple bed sleeps 3; one extra bed is available at ৳1,000 per night for a 4th guest (max 4 guests). Children under 12 are not charged for an extra bed.'
+      ? 'Complimentary breakfast is included for every guest. The double bed sleeps 2; up to 3 extra beds are available at ৳1,000 each per night (max 5 guests). Children under 12 are not charged for an extra bed.'
+      : 'Complimentary breakfast is included for every guest. The couple bed sleeps 3; up to 2 extra beds are available at ৳1,000 each per night (max 5 guests). Children under 12 are not charged for an extra bed.'
 
   return `Room ${roomNumber} is a comfortable ${label.toLowerCase()} on the ${floorLabel} at Cherekh Center. ${guestNote} Enjoy peaceful hill-station surroundings, natural light, and a relaxing stay in Thanchi, Bandarban.`
 }

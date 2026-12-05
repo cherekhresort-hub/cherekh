@@ -383,7 +383,7 @@ export const prepareBookingTool = async (
       result: {
         ok: false,
         error: requestedIds?.length
-          ? 'Those rooms cannot fit the party (max 4 guests per room, one adult per room).'
+          ? 'Those rooms cannot fit the party (max 5 guests per room, one adult per room).'
           : 'Not enough matching rooms for this party on these dates.',
       },
     }

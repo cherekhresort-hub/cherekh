@@ -184,7 +184,6 @@ const ExpenseRegister = ({ index, lookups, data, staffDirectory, onOpen, onAdd }
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [category, setCategory] = useState('all')
-  const [department, setDepartment] = useState('all')
   const [supplier, setSupplier] = useState('all')
   const [payStatus, setPayStatus] = useState<'all' | PaymentStatus | 'owed'>('all')
   const [approval, setApproval] = useState<'all' | ApprovalStatus>('all')
@@ -227,7 +226,6 @@ const ExpenseRegister = ({ index, lookups, data, staffDirectory, onOpen, onAdd }
       if (!showVoid && e.status === 'void') return false
       if (from && e.txnDate < from) return false
       if (to && e.txnDate > to) return false
-      if (department !== 'all' && e.departmentId !== department) return false
       if (supplier !== 'all' && e.supplierId !== supplier) return false
       if (approval !== 'all' && e.approvalStatus !== approval) return false
       if (addedBy !== 'all' && creatorKey(f) !== addedBy) return false
@@ -249,7 +247,7 @@ const ExpenseRegister = ({ index, lookups, data, staffDirectory, onOpen, onAdd }
     }
     return list.sort(sorters[sort])
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, search, from, to, category, department, supplier, payStatus, approval, addedBy, showVoid, sort, lookups, staffDirectory])
+  }, [index, search, from, to, category, supplier, payStatus, approval, addedBy, showVoid, sort, lookups, staffDirectory])
 
   const paged = usePaged(rows, 25)
   const totals = rows.reduce(
@@ -269,7 +267,6 @@ const ExpenseRegister = ({ index, lookups, data, staffDirectory, onOpen, onAdd }
     { header: 'Date', value: (f) => f.expense.txnDate },
     { header: 'Title', value: (f) => f.expense.title, width: 30 },
     { header: 'Category', value: categorySummary, width: 34 },
-    { header: 'Department', value: (f) => (f.expense.departmentId && lookups.department.get(f.expense.departmentId)) || '' },
     { header: 'Supplier / recipient', value: supplierLabel, width: 24 },
     { header: 'Amount (BDT)', value: (f) => f.expense.total, total: true },
     { header: 'Paid (BDT)', value: (f) => (f.expense.paidByType === 'company' ? f.netPaid : f.reimbursed), total: true },
@@ -287,7 +284,6 @@ const ExpenseRegister = ({ index, lookups, data, staffDirectory, onOpen, onAdd }
     From: from || undefined,
     To: to || undefined,
     Category: category !== 'all' ? lookups.categoryLabel(category) : undefined,
-    Department: department !== 'all' ? lookups.department.get(department) : undefined,
     Supplier: supplier !== 'all' ? lookups.supplier.get(supplier) : undefined,
     'Payment status': payStatus !== 'all' ? payStatus : undefined,
     Approval: approval !== 'all' ? approval : undefined,
@@ -330,14 +326,6 @@ const ExpenseRegister = ({ index, lookups, data, staffDirectory, onOpen, onAdd }
           {parents.map((p) => (
             <option key={p.id} value={p.id}>
               {p.code}. {p.name}
-            </option>
-          ))}
-        </Select>
-        <Select value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department">
-          <option value="all">All departments</option>
-          {data.departments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
             </option>
           ))}
         </Select>
@@ -424,10 +412,9 @@ const ExpenseRegister = ({ index, lookups, data, staffDirectory, onOpen, onAdd }
                 <Td className="whitespace-nowrap">{formatDay(f.expense.txnDate)}</Td>
                 <Td>
                   <p className="font-medium text-forest-700">{f.expense.title}</p>
-                  <p className="text-xs text-stone-500">
-                    {(f.expense.departmentId && lookups.department.get(f.expense.departmentId)) || ''}
-                    {f.expense.paidByType === 'employee' ? ` · paid by ${f.expense.employeeName ?? 'employee'}` : ''}
-                  </p>
+                  {f.expense.paidByType === 'employee' ? (
+                    <p className="text-xs text-stone-500">Paid by {f.expense.employeeName ?? 'employee'}</p>
+                  ) : null}
                   {f.expense.createdBy && (
                     <p className="md:hidden text-xs text-stone-400">Added by {addedByLabel(f)}</p>
                   )}

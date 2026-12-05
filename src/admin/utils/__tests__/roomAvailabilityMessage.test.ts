@@ -61,4 +61,10 @@ describe('describeAvailabilityIssues', () => {
       describeAvailabilityIssues([{ roomType: '206', reason: 'unavailable', conflictingBookingIds: [] }])
     ).toBe('Room 206 is offline for renovation or maintenance and cannot be booked.')
   })
+
+  it('explains over-capacity rooms without calling them date conflicts', () => {
+    expect(
+      describeAvailabilityIssues([{ roomType: '204', reason: 'capacity', conflictingBookingIds: [] }])
+    ).toBe('Room 204 has too many guests for its capacity.')
+  })
 })

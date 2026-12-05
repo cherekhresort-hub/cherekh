@@ -87,7 +87,10 @@ export interface ExpenseFigures {
 export const lineShare = (expense: FinExpense, line: FinExpenseLine): number =>
   expense.subtotal > 0 ? (line.lineTotal / expense.subtotal) * expense.total : 0
 
-export const buildExpenseFigures = (data: Pick<FinanceData, 'expenses' | 'lines' | 'ledger' | 'settlements'>) => {
+export const buildExpenseFigures = (
+  data: Pick<FinanceData, 'expenses' | 'lines' | 'ledger' | 'settlements'>,
+  options: { excludePendingApproval?: boolean } = {}
+) => {
   const linesByExpense = new Map<string, FinExpenseLine[]>()
   data.lines.forEach((l) => {
     const list = linesByExpense.get(l.expenseId) ?? []
@@ -155,7 +158,10 @@ export const buildExpenseFigures = (data: Pick<FinanceData, 'expenses' | 'lines'
       reimbursementOutstanding,
       paymentStatus,
       reimbursementStatus,
-      recognized: expense.status === 'active' && expense.approvalStatus !== 'rejected',
+      recognized:
+        expense.status === 'active' &&
+        expense.approvalStatus !== 'rejected' &&
+        !(options.excludePendingApproval && expense.approvalStatus === 'pending'),
     })
   })
   return index

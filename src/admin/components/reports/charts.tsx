@@ -159,7 +159,7 @@ export const DailyActivityChart = ({ data }: { data: DailyActivityDatum[] }) => 
         }
       />
       <Legend wrapperStyle={{ fontSize: 12 }} />
-      <Bar yAxisId="amount" dataKey="earned" fill="#C8AE72" radius={[6, 6, 0, 0]} name="Room revenue" />
+      <Bar yAxisId="amount" dataKey="earned" fill="#C8AE72" radius={[6, 6, 0, 0]} name="Revenue earned" />
       <Bar yAxisId="amount" dataKey="collected" fill="#1E4D2B" radius={[6, 6, 0, 0]} name="Collected" />
       <Line
         yAxisId="occupancy"

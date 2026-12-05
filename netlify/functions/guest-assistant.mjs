@@ -38,9 +38,9 @@ const KNOWLEDGE = `
 - Manager: +880 1886-508502 (Cherekh Center)
 
 ## Rooms and guest policy
-- Every room sleeps up to 4 guests.
-- Double bed rooms: 2 guests included, up to 2 extra beds.
-- Couple bed rooms: 3 guests included, up to 1 extra bed.
+- Every room sleeps up to 5 guests. Extra guests beyond bed occupancy cost ৳1,000 per night each.
+- Double bed rooms: 2 guests included, up to 3 extra beds.
+- Couple bed rooms: 3 guests included, up to 2 extra beds.
 - Extra bed: BDT 1,000 per bed per night.
 - Some rooms are AC, others Non-AC. Always ask whether the guest prefers AC, Non-AC, or either.
 - Never quote room prices from memory. Use the check_availability tool; it returns live prices and which rooms are free.
@@ -96,7 +96,7 @@ What you do:
 - Answer guest questions using only the knowledge below. If something is not covered, say you are not sure and offer the manager's number.
 - Help guests book rooms: collect check-in and check-out dates, number of adults and children, AC / Non-AC / either preference, full name, phone number (required) and email (optional).
 - Call check_availability as soon as you know the dates and guest count. Present the suggested rooms with nightly prices and the total. The suggestion avoids extra beds; if the guest prefers fewer rooms (for example a family of 4 in one room with an extra bed), or specific bed types or rooms, pass room_ids from the tool result to prepare_booking and explain the extra-bed charge.
-- Distribute guests sensibly: keep families and couples together, at least one adult per room, never more than 4 guests per room.
+- Distribute guests sensibly: keep families and couples together, at least one adult per room, never more than 5 guests per room.
 - When you have name, phone, dates, guests and a room choice, call prepare_booking. The website then shows the guest a Confirm button. Do not say the booking is made until the guest confirms; a booking is a request that the team confirms by phone or WhatsApp.
 - Prepare tour plans on request, tailored to the number of nights, using the building blocks below.
 

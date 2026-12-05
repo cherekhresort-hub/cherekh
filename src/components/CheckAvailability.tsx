@@ -644,7 +644,7 @@ const CheckAvailability = ({ compact = false, layout = 'overlay' }: CheckAvailab
               </div>
 
               <p className="col-span-2 -mt-1 text-xs text-stone-500 lg:col-span-4">
-                All rooms sleep up to 4 · double bed 2 (+extra beds) · couple bed 3 (+1 extra bed) ·
+                All rooms sleep up to 5 · double bed 2 (+extra beds) · couple bed 3 (+extra beds) ·
                 ৳{EXTRA_GUEST_PRICE.toLocaleString('en-BD')} per extra bed/night
               </p>
 
@@ -700,7 +700,7 @@ const CheckAvailability = ({ compact = false, layout = 'overlay' }: CheckAvailab
                     </p>
                     <p className="mt-1 text-blue-800">
                       We fill each room&apos;s bed first (double: 2, couple: 3), then add extra
-                      beds at {formatTaka(EXTRA_GUEST_PRICE)}/night up to 4 guests per room.
+                      beds at {formatTaka(EXTRA_GUEST_PRICE)}/night up to 5 guests per room.
                       Adjust the selection if you prefer different rooms.
                     </p>
                   </div>
@@ -746,7 +746,7 @@ const CheckAvailability = ({ compact = false, layout = 'overlay' }: CheckAvailab
                 {selectedCount === 0 && availableRooms.length > 0 && (
                   <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm text-amber-900">
                     <p className="font-medium">
-                      Not enough room capacity for {normalizedGuests} guests on these dates
+                      Not enough room capacity for {normalizedGuests} guests
                     </p>
                     <p className="mt-1 text-amber-800">
                       Try fewer guests, different dates, or{' '}

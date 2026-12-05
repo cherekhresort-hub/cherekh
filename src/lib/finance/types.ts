@@ -273,6 +273,14 @@ export interface FinPayroll {
 }
 
 /** Everything the finance pages and reports read, loaded in one pass. */
+/** Monthly target. `lineKey` is 'revenue', 'occupancy' (percent) or a top-level category id. */
+export interface FinBudget {
+  id: string
+  month: string
+  lineKey: string
+  amount: number
+}
+
 export interface FinanceData {
   departments: FinDepartment[]
   categories: FinCategory[]

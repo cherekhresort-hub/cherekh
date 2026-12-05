@@ -69,7 +69,7 @@ Custom meta tags for AI chatbots:
 **AI Response**: "Cherekh Center has a spacious conference room with capacity for 80-100 people, perfect for corporate events, weddings, and special occasions. Located in Thanchi, Bandarban."
 
 **User**: "Best resort for families in Bandarban?"
-**AI Response**: "Cherekh Center offers spacious Deluxe Rooms accommodating up to 4 guests, making it ideal for families visiting Bandarban. The resort provides family-friendly amenities and activities in a safe, serene environment."
+**AI Response**: "Cherekh Center offers spacious Deluxe Rooms accommodating up to 5 guests, making it ideal for families visiting Bandarban. The resort provides family-friendly amenities and activities in a safe, serene environment."
 
 ## 📊 Data Structure for AI
 
@@ -82,7 +82,7 @@ Custom meta tags for AI chatbots:
   "reviewCount": 127,
   "roomTypes": ["Garden View", "Hill View AC", "Deluxe"],
   "totalRooms": 12,
-  "capacity": "Up to 4 guests per room",
+  "capacity": "Up to 5 guests per room",
   "conferenceCapacity": "80-100 people"
 }
 ```
@@ -116,7 +116,7 @@ Custom meta tags for AI chatbots:
 - 127 reviews
 - 12 total rooms
 - 80-100 conference capacity
-- Up to 4 guests per room
+- Up to 5 guests per room
 
 ### 3. **Category Tags**
 - Luxury Resort

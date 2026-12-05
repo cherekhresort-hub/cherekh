@@ -359,9 +359,9 @@ const FACILITY_TEXT = `**What's included**
 - Free parking space`
 
 const POLICY_TEXT = `**Guests and rooms**
-- Every room sleeps up to 4 guests.
-- Double bed rooms: 2 guests included, with up to 2 extra beds.
-- Couple bed rooms: 3 guests included, with 1 extra bed for a 4th guest.
+- Every room sleeps up to 5 guests. Extra guests beyond the bed occupancy are ৳1,000 per night each.
+- Double bed rooms: 2 guests included, with up to 3 extra beds.
+- Couple bed rooms: 3 guests included, with up to 2 extra beds.
 - Extra bed: ৳1,000 per night. Children under 12 are not charged extra.
 
 **Times**

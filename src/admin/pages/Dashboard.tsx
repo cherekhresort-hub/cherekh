@@ -50,7 +50,7 @@ const Dashboard = () => {
             <TodayBoard metrics={metrics} />
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
               <div className="xl:col-span-2">
-                <BookingCalendar bookings={bookings} />
+                <BookingCalendar bookings={bookings} rooms={rooms} />
               </div>
               <div>
                 <RoomStatusGrid rooms={rooms} />

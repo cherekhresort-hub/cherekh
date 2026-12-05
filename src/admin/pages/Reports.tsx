@@ -33,6 +33,7 @@ import { DailyAnalytics } from '../components/reports/DailyAnalytics'
 import { ExpensesReport } from '../components/reports/ExpensesReport'
 import { FinancialStatementsReport } from '../components/reports/FinancialStatementsReport'
 import { InvestmentsReport } from '../components/reports/InvestmentsReport'
+import { HotelPerformance, OccupancyBar } from '../components/reports/ReportWidgets'
 import { ExportButtons, FinanceNotice } from '../components/finance/shared'
 import { PageSkeleton } from '../components/ui/Skeleton'
 import { useBookingsData } from '../hooks/useBookingsData'
@@ -54,6 +55,14 @@ import { formatShortDate } from '../utils/date'
 import { addDays, businessToday, PERIOD_PRESET_LABELS, type PeriodPreset } from '../../lib/finance/dates'
 import { cashReceived, earnedByDay, earnsRevenue, revenueEarned, type RevenueBooking } from '../../lib/finance/revenue'
 import { toRevenueBookings } from '../../lib/finance/revenueAdapter'
+import {
+  channelBreakdown,
+  hotelKpis,
+  previousRange,
+  resolveKpiRange,
+  roomPerformance,
+  sameRangeLastYear,
+} from '../../lib/finance/hotelKpis'
 import type { ExportColumn, ExportSheet } from '../../utils/reportExport'
 import {
   bookingInReportRange,
@@ -63,6 +72,7 @@ import {
   eachCalendarMonth,
   formatReportRangeLabel,
   getReportRange,
+  monthBounds,
   rollingMonths,
   shiftYearMonth,
   yearMonths,
@@ -148,9 +158,16 @@ const Reports = () => {
           ) : tab === 'expenses' ? (
             <ExpensesReport data={finance.data} range={range} rangeLabel={rangeLabel} />
           ) : tab === 'statements' ? (
-            <FinancialStatementsReport data={finance.data} revenueBookings={revenueBookings} range={range} rangeLabel={rangeLabel} />
+            <FinancialStatementsReport
+              data={finance.data}
+              revenueBookings={revenueBookings}
+              range={range}
+              rangeLabel={rangeLabel}
+              guestRoomCount={guestRoomCount}
+              canEditBudget={isAdmin}
+            />
           ) : (
-            <InvestmentsReport data={finance.data} range={range} rangeLabel={rangeLabel} />
+            <InvestmentsReport data={finance.data} revenueBookings={revenueBookings} range={range} rangeLabel={rangeLabel} />
           ))}
       </main>
     </>
@@ -297,15 +314,26 @@ const BookingsRevenueReport = ({ bookings, revenueBookings, guestRoomCount, peri
     return rollingMonths(12)
   }, [period.mode, period.month, range])
 
+  /** Monthly charts cover every month they display, not just the selected period. */
+  const chartRange = useMemo(
+    () => ({
+      from: monthBounds(chartMonths[0].key).from,
+      to: monthBounds(chartMonths[chartMonths.length - 1].key).to,
+    }),
+    [chartMonths]
+  )
+
   const monthlyBookings = useMemo(() => {
     const map = new Map<string, number>()
-    periodBookings.forEach((booking) => {
-      if (!countsTowardRevenue(booking)) return
-      const key = booking.checkIn.slice(0, 7)
+    bookings.forEach((booking) => {
+      if (!earnsRevenue(booking)) return
+      const day = booking.checkIn.slice(0, 10)
+      if (day < chartRange.from || day > chartRange.to) return
+      const key = day.slice(0, 7)
       map.set(key, (map.get(key) ?? 0) + 1)
     })
     return chartMonths.map((month) => ({ month: month.label, bookings: map.get(month.key) ?? 0 }))
-  }, [chartMonths, periodBookings])
+  }, [chartMonths, chartRange, bookings])
 
   const seasonalData = useMemo(() => {
     const focusYear =
@@ -330,7 +358,7 @@ const BookingsRevenueReport = ({ bookings, revenueBookings, guestRoomCount, peri
   const earned = useMemo(() => revenueEarned(revenueBookings, range), [revenueBookings, range])
 
   const financials = useMemo(() => {
-    const active = periodBookings.filter(countsTowardRevenue)
+    const active = periodBookings.filter(earnsRevenue)
     let totalOutstanding = 0
     let totalBilled = 0
     let totalDiscount = 0
@@ -351,34 +379,73 @@ const BookingsRevenueReport = ({ bookings, revenueBookings, guestRoomCount, peri
 
   const cancelledFinancials = useMemo(() => {
     const cancelled = periodBookings.filter((booking) => booking.status === 'cancelled')
-    return { count: cancelled.length, totalBilled: cancelled.reduce((s, b) => s + computeBookingFinancials(b).total, 0) }
+    return cancelled.reduce(
+      (acc, b) => {
+        const fin = computeBookingFinancials(b)
+        acc.totalBilled += fin.total
+        acc.kept += Math.max(0, fin.paid - fin.refunded)
+        return acc
+      },
+      { count: cancelled.length, totalBilled: 0, kept: 0 }
+    )
   }, [periodBookings])
+
+  const today = businessToday()
+  const kpiRange = useMemo(() => resolveKpiRange(revenueBookings, range, today), [revenueBookings, range, today])
+  const kpis = useMemo(() => hotelKpis(bookings, revenueBookings, kpiRange, guestRoomCount), [bookings, revenueBookings, kpiRange, guestRoomCount])
+  const kpisPrev = useMemo(
+    () => (range ? hotelKpis(bookings, revenueBookings, previousRange(kpiRange), guestRoomCount) : null),
+    [bookings, revenueBookings, kpiRange, guestRoomCount, range]
+  )
+  const kpisLastYear = useMemo(
+    () => (range ? hotelKpis(bookings, revenueBookings, sameRangeLastYear(kpiRange), guestRoomCount) : null),
+    [bookings, revenueBookings, kpiRange, guestRoomCount, range]
+  )
+  const rooms = useMemo(() => roomPerformance(bookings, revenueBookings, kpiRange), [bookings, revenueBookings, kpiRange])
+  const roomGroups = useMemo(() => {
+    const group = (ac: boolean) => {
+      const list = rooms.filter((r) => r.ac === ac)
+      const nights = list.reduce((s, r) => s + r.nights, 0)
+      const revenue = list.reduce((s, r) => s + r.revenue, 0)
+      return {
+        label: ac ? 'AC rooms' : 'Non-AC rooms',
+        rooms: list.length,
+        nights,
+        revenue,
+        occupancy: list.length > 0 ? nights / (list.length * kpis.days) : 0,
+        adr: nights > 0 ? revenue / nights : 0,
+      }
+    }
+    return [group(true), group(false)]
+  }, [rooms, kpis.days])
+  const channels = useMemo(() => channelBreakdown(bookings, revenueBookings, kpiRange), [bookings, revenueBookings, kpiRange])
 
   const monthlyRevenue = useMemo(() => {
     const rev = new Map<string, number>()
     const refunds = new Map<string, number>()
     revenueBookings.forEach((b) =>
       b.cash.forEach((move) => {
-        if (range && (move.day < range.from || move.day > range.to)) return
+        if (move.day < chartRange.from || move.day > chartRange.to) return
         const key = move.day.slice(0, 7)
         const target = move.isRefund ? refunds : rev
         target.set(key, (target.get(key) ?? 0) + move.amount)
       })
     )
     return chartMonths.map((month) => ({ month: month.label, revenue: rev.get(month.key) ?? 0, refunds: refunds.get(month.key) ?? 0 }))
-  }, [revenueBookings, chartMonths, range])
+  }, [revenueBookings, chartMonths, chartRange])
 
-  const paymentMethodBreakdown = useMemo(() => {
-    const entries = Object.entries(cash.byMethod)
-      .filter(([, v]) => v.received > 0)
-      .map(([key, v]) => ({ name: PAYMENT_METHOD_LABELS[key as PaymentMethod] ?? (key === 'unspecified' ? 'Not specified' : key), value: v.received }))
-    return entries.length > 0 ? entries : [{ name: 'No data yet', value: 1 }]
-  }, [cash])
+  const paymentMethodBreakdown = useMemo(
+    () =>
+      Object.entries(cash.byMethod)
+        .filter(([, v]) => v.received > 0)
+        .map(([key, v]) => ({ name: PAYMENT_METHOD_LABELS[key as PaymentMethod] ?? (key === 'unspecified' ? 'Not specified' : key), value: v.received })),
+    [cash]
+  )
 
   const outstandingAll = useMemo(
     () =>
       periodBookings
-        .filter(countsTowardRevenue)
+        .filter(earnsRevenue)
         .map((booking) => ({ booking, fin: computeBookingFinancials(booking) }))
         .filter(({ fin }) => fin.outstanding > 0)
         .sort((a, b) => b.fin.outstanding - a.fin.outstanding),
@@ -447,11 +514,34 @@ const BookingsRevenueReport = ({ bookings, revenueBookings, guestRoomCount, peri
     { label: 'Guest payments received', value: cash.received },
     { label: 'Guest refunds paid', value: cash.refunded },
     { label: 'Net collected', value: cash.net },
-    { label: 'Bookings in period (confirmed/checked-in/checked-out/pending)', value: financials.bookingCount },
+    { label: 'Bookings in period (confirmed/checked-in/checked-out)', value: financials.bookingCount },
     { label: 'Total billed on those bookings', value: financials.totalBilled },
     { label: 'Outstanding on those bookings', value: financials.totalOutstanding },
     { label: 'Discounts given', value: financials.totalDiscount },
+    { label: 'Pending bookings (not counted above)', value: kpis.pendingCount },
+    { label: 'Pending booking value', value: kpis.pendingValue },
     { label: 'Cancelled bookings', value: cancelledFinancials.count },
+    { label: 'Value of cancelled bookings', value: cancelledFinancials.totalBilled },
+    { label: 'Money kept on cancelled bookings', value: cancelledFinancials.kept },
+    { label: 'Occupancy %', value: kpis.occupancy * 100 },
+    { label: 'Average daily rate (ADR)', value: kpis.adr },
+    { label: 'Revenue per available room (RevPAR)', value: kpis.revpar },
+    { label: 'Average length of stay (nights)', value: kpis.avgLengthOfStay },
+    { label: 'Average booking lead time (days)', value: kpis.avgLeadTimeDays },
+    { label: 'Cancellation rate %', value: kpis.cancellationRate * 100 },
+  ]
+  const roomColumns: ExportColumn<(typeof rooms)[number]>[] = [
+    { header: 'Room', value: (r) => r.name },
+    { header: 'AC', value: (r) => (r.ac ? 'AC' : 'Non-AC') },
+    { header: 'Nights sold', value: (r) => r.nights, total: true },
+    { header: 'Occupancy %', value: (r) => Math.round(r.occupancy * 1000) / 10 },
+    { header: 'Room revenue (BDT)', value: (r) => Math.round(r.revenue), total: true },
+    { header: 'ADR (BDT)', value: (r) => Math.round(r.adr) },
+  ]
+  const channelColumns: ExportColumn<(typeof channels)[number]>[] = [
+    { header: 'Channel', value: (r) => r.label, width: 30 },
+    { header: 'Bookings', value: (r) => r.bookings, total: true },
+    { header: 'Revenue earned (BDT)', value: (r) => Math.round(r.revenue), total: true },
   ]
   const outstandingColumns: ExportColumn<(typeof outstandingAll)[number]>[] = [
     { header: 'Guest', value: (r) => r.booking.name, width: 24 },
@@ -466,6 +556,8 @@ const BookingsRevenueReport = ({ bookings, revenueBookings, guestRoomCount, peri
     { name: 'Summary', columns: [{ header: 'Measure', value: (r: { label: string }) => r.label, width: 50 }, { header: 'Value', value: (r: { value: number }) => Math.round(r.value * 100) / 100 }], rows: summaryRows },
     { name: 'Monthly collections', columns: [{ header: 'Month', value: (r: { month: string }) => r.month }, { header: 'Received (BDT)', value: (r: { revenue: number }) => r.revenue, total: true }, { header: 'Refunds (BDT)', value: (r: { refunds: number }) => r.refunds, total: true }], rows: monthlyRevenue },
     { name: 'Outstanding', columns: outstandingColumns, rows: outstandingAll },
+    { name: 'Rooms', columns: roomColumns, rows: rooms },
+    { name: 'Channels', columns: channelColumns, rows: channels },
   ]
 
   return (
@@ -511,16 +603,31 @@ const BookingsRevenueReport = ({ bookings, revenueBookings, guestRoomCount, peri
             hint={`${financials.discountedBookings} booking${financials.discountedBookings === 1 ? '' : 's'}`}
           />
           <FinancialStat label="Refunded" value={formatBDT(cash.refunded)} icon={<RefreshCcw className="w-4 h-4" />} tone="red" hint={rangeLabel} />
-          <FinancialStat label="Total billed" value={formatBDT(financials.totalBilled)} icon={<Receipt className="w-4 h-4" />} tone="sky" hint={`${financials.paidBookings} fully paid`} />
-          <FinancialStat label="Cancelled bookings" value={String(cancelledFinancials.count)} icon={<XCircle className="w-4 h-4" />} tone="red" hint="Not included in revenue totals above" />
           <FinancialStat
-            label="Cancelled booking revenue"
-            value={formatBDT(cancelledFinancials.totalBilled)}
+            label="Total billed"
+            value={formatBDT(financials.totalBilled)}
             icon={<Receipt className="w-4 h-4" />}
+            tone="sky"
+            hint={`${financials.bookingCount} bookings · ${financials.paidBookings} fully paid`}
+          />
+          <FinancialStat
+            label="Pending bookings"
+            value={String(kpis.pendingCount)}
+            icon={<CalendarRange className="w-4 h-4" />}
+            tone="amber"
+            hint={`${formatBDT(kpis.pendingValue)} not yet confirmed · excluded above`}
+          />
+          <FinancialStat
+            label="Cancelled"
+            value={String(cancelledFinancials.count)}
+            icon={<XCircle className="w-4 h-4" />}
             tone="red"
-            hint="Total billed on cancelled reservations"
+            hint={`Worth ${formatBDT(cancelledFinancials.totalBilled)} · kept ${formatBDT(cancelledFinancials.kept)}`}
           />
         </div>
+        <p className="text-[11px] text-stone-500">
+          Billed, outstanding and discounts cover confirmed, checked-in and checked-out bookings only. Pending and cancelled bookings are shown separately.
+        </p>
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
           <Card padded={false} className="p-6 xl:col-span-2">
@@ -550,8 +657,103 @@ const BookingsRevenueReport = ({ bookings, revenueBookings, guestRoomCount, peri
                 <CardDescription>Share of collected payments in {rangeLabel}</CardDescription>
               </div>
             </div>
-            <PaymentMethodPie data={paymentMethodBreakdown} />
+            {paymentMethodBreakdown.length === 0 ? (
+              <div className="h-[260px] rounded-xl bg-cream/60 border border-dashed border-stone-200 flex items-center justify-center">
+                <p className="text-sm text-stone-500">No payments collected in this period.</p>
+              </div>
+            ) : (
+              <PaymentMethodPie data={paymentMethodBreakdown} />
+            )}
           </Card>
+        </div>
+
+        <HotelPerformance kpis={kpis} prev={kpisPrev} lastYear={kpisLastYear} />
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <Card padded={false} className="p-6 xl:col-span-2">
+            <CardTitle className="flex items-center gap-2">
+              <BedDouble className="w-4 h-4 text-forest-600" /> Room performance
+            </CardTitle>
+            <CardDescription className="mb-4">
+              Room rent per room ({rangeLabel}) · multi-room bookings are split by each room&apos;s list price
+            </CardDescription>
+            <div className="overflow-x-auto -mx-2">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase tracking-wide text-stone-500">
+                    <th className="px-2 py-2 font-medium">Room</th>
+                    <th className="px-2 py-2 font-medium text-right">Nights</th>
+                    <th className="px-2 py-2 font-medium text-right">Occupancy</th>
+                    <th className="px-2 py-2 font-medium text-right">ADR</th>
+                    <th className="px-2 py-2 font-medium text-right">Revenue</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {[...rooms]
+                    .sort((a, b) => b.revenue - a.revenue)
+                    .map((r) => (
+                      <tr key={r.roomId} className="hover:bg-cream/50">
+                        <td className="px-2 py-2">
+                          <span className="font-medium text-forest-700">{r.name}</span>
+                          <span className="ml-2 text-[11px] text-stone-500">{r.ac ? 'AC' : 'Non-AC'}</span>
+                        </td>
+                        <td className="px-2 py-2 text-right tabular-nums">{r.nights}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">
+                          <OccupancyBar value={r.occupancy} />
+                        </td>
+                        <td className="px-2 py-2 text-right tabular-nums">{r.nights > 0 ? formatBDT(Math.round(r.adr)) : '-'}</td>
+                        <td className="px-2 py-2 text-right tabular-nums font-medium text-forest-700">{formatBDT(Math.round(r.revenue))}</td>
+                      </tr>
+                    ))}
+                </tbody>
+                <tfoot className="border-t border-stone-200">
+                  {roomGroups.map((g) => (
+                    <tr key={g.label} className="text-stone-700">
+                      <td className="px-2 py-2 font-medium">
+                        {g.label} <span className="text-[11px] text-stone-500">({g.rooms})</span>
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums">{g.nights}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{Math.round(g.occupancy * 100)}%</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{g.nights > 0 ? formatBDT(Math.round(g.adr)) : '-'}</td>
+                      <td className="px-2 py-2 text-right tabular-nums font-medium">{formatBDT(Math.round(g.revenue))}</td>
+                    </tr>
+                  ))}
+                </tfoot>
+              </table>
+            </div>
+          </Card>
+
+          <div className="space-y-6">
+            <Card padded={false} className="p-6">
+              <CardTitle>Booking channels</CardTitle>
+              <CardDescription className="mb-3">Revenue earned in {rangeLabel} by who made the booking</CardDescription>
+              {channels.length === 0 ? (
+                <p className="text-sm text-stone-500 py-4 text-center">No earning bookings in this period.</p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {channels.map((c) => {
+                    const share = kpis.totalRevenue > 0 ? c.revenue / kpis.totalRevenue : 0
+                    return (
+                      <li key={c.key}>
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="text-stone-800 truncate">{c.label}</span>
+                          <span className="tabular-nums text-forest-700 font-medium shrink-0">{formatBDT(Math.round(c.revenue))}</span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <div className="flex-1 h-1.5 rounded-full bg-stone-100 overflow-hidden">
+                            <div className="h-full bg-teal-600" style={{ width: `${Math.max(1, Math.round(share * 100))}%` }} />
+                          </div>
+                          <span className="text-[11px] text-stone-500 tabular-nums w-20 text-right">
+                            {c.bookings} · {Math.round(share * 100)}%
+                          </span>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </Card>
+          </div>
         </div>
 
         <Card padded={false} className="p-6">

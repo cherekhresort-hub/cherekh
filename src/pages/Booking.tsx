@@ -6,7 +6,7 @@ import { saveBooking } from '../utils/bookings'
 import {
   getRooms,
   getAvailableRooms,
-  areRoomsAvailableForBooking,
+  getRoomAvailabilityIssues,
   AvailabilityLoadError,
   formatCurrency,
   type Room,
@@ -667,7 +667,7 @@ const Booking = () => {
 
     try {
       await withRateLimit(RateLimitPresets.BOOKING_FORM, async () => {
-        const stillAvailable = await areRoomsAvailableForBooking(
+        const availabilityIssues = await getRoomAvailabilityIssues(
           submitCheckIn,
           submitCheckOut,
           roomTypesToBook,
@@ -683,14 +683,17 @@ const Booking = () => {
 
         await waitMinStepDuration(checkingStartedAt)
 
-        if (!stillAvailable) {
-          if (!conferenceOnly) {
+        if (availabilityIssues.length > 0) {
+          if (!conferenceOnly && availabilityIssues.some((issue) => issue.reason !== 'capacity')) {
             const available = await getAvailableRooms(formData.checkIn, formData.checkOut)
             setRoomOptions(toGuestRoomOptions(available))
           }
           await waitMinSubmitDuration(startedAt)
+          const capacityOnly = availabilityIssues.every((issue) => issue.reason === 'capacity')
           setSubmitMessage(
-            'One or more selected rooms are no longer available for these dates. Please choose another room or different dates.'
+            capacityOnly
+              ? 'One or more rooms have too many guests for their capacity. Reduce the guest count or add another room.'
+              : 'One or more selected rooms are no longer available for these dates. Please choose another room or different dates.'
           )
           setSubmitPhase('conflict')
           return

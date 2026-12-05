@@ -15,7 +15,7 @@ import {
   upsertRoomPricing,
   upsertRoomRate,
 } from '../lib/roomRatesDb'
-import { isSupabaseConfigured } from '../lib/supabase'
+import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 import { CONFERENCE_ROOM_ID, roomCatalog } from '../data/roomCatalog'
 import { AvailabilityLoadError } from '../lib/bookingsDb'
 import {
@@ -392,15 +392,57 @@ const getOverlappingBookings = (
     return datesOverlap(checkIn, checkOut, booking)
   })
 
-const getLineCapacity = (roomType: string): number => {
+const getCatalogLineCapacity = (roomType: string): number => {
   const room = getRooms().find((r) => r.id === roomType)
   if (room) return room.capacity
   const catalog = roomCatalog.find((r) => r.id === roomType)
   return catalog?.capacity ?? 0
 }
 
-const lineFitsCapacity = (line: RoomLineAvailabilityInput): boolean => {
-  const capacity = getLineCapacity(line.roomType)
+/** Live `room_type_capacity` from Supabase when available (keeps client checks aligned with inventory RPC). */
+const fetchDbRoomCapacities = async (roomTypes: string[]): Promise<Map<string, number>> => {
+  const unique = [...new Set(roomTypes.filter(Boolean))]
+  const map = new Map<string, number>()
+  if (unique.length === 0 || !isSupabaseConfigured()) return map
+
+  const supabase = getSupabase()
+  if (!supabase) return map
+
+  await Promise.all(
+    unique.map(async (roomType) => {
+      const { data, error } = await supabase.rpc('room_type_capacity', { p_room_type: roomType })
+      if (!error && typeof data === 'number' && Number.isFinite(data)) {
+        map.set(roomType, data)
+      }
+    })
+  )
+  return map
+}
+
+const resolveLineCapacity = (roomType: string, dbCaps?: Map<string, number>): number => {
+  const fromDb = dbCaps?.get(roomType)
+  if (typeof fromDb === 'number' && fromDb > 0) return fromDb
+  return getCatalogLineCapacity(roomType)
+}
+
+/** Effective max guests per room: live DB capacity when reachable, otherwise catalog. */
+export const getEffectiveRoomCapacities = async (
+  roomTypes: string[]
+): Promise<Map<string, number>> => {
+  const unique = [...new Set(roomTypes.filter(Boolean))]
+  const dbCaps = await fetchDbRoomCapacities(unique)
+  const map = new Map<string, number>()
+  for (const roomType of unique) {
+    map.set(roomType, resolveLineCapacity(roomType, dbCaps))
+  }
+  return map
+}
+
+const lineFitsCapacity = (
+  line: RoomLineAvailabilityInput,
+  dbCaps?: Map<string, number>
+): boolean => {
+  const capacity = resolveLineCapacity(line.roomType, dbCaps)
   const guests = line.adults + line.children
   return line.adults >= 1 && guests > 0 && guests <= capacity
 }
@@ -578,9 +620,11 @@ export const getRoomAvailabilityIssues = async (
   options?: RoomAvailabilityOptions
 ): Promise<RoomAvailabilityIssue[]> => {
   const issues: RoomAvailabilityIssue[] = []
+  const capacityLines = options?.lines?.filter((l) => l.roomType) ?? []
+  const dbCaps = await fetchDbRoomCapacities(capacityLines.map((line) => line.roomType))
 
-  for (const line of options?.lines?.filter((l) => l.roomType) ?? []) {
-    if (!lineFitsCapacity(line)) {
+  for (const line of capacityLines) {
+    if (!lineFitsCapacity(line, dbCaps)) {
       issues.push({ roomType: line.roomType, reason: 'capacity', conflictingBookingIds: [] })
     }
   }

@@ -7,6 +7,7 @@ import {
   type FinAsset,
   type FinAttachment,
   type FinAuditRow,
+  type FinBudget,
   type FinCategory,
   type FinDepartment,
   type FinPayroll,
@@ -469,6 +470,47 @@ export const saveSupplier = async (supplier: Partial<FinSupplier> & { name: stri
 
 export const updateAsset = (id: string, fields: Partial<FinAsset>) =>
   updateRow('fin_assets', id, toRow({ ...fields, id: undefined }))
+
+// ---------------------------------------------------------------------------
+// Budgets (separate from loadFinanceData so a missing table never blocks reports)
+// ---------------------------------------------------------------------------
+
+export interface BudgetLoadResult {
+  budgets: FinBudget[]
+  available: boolean
+}
+
+export const loadBudgets = async (): Promise<BudgetLoadResult> => {
+  if (!getSupabase()) return { budgets: [], available: false }
+  try {
+    return { budgets: await fetchAll<FinBudget>('fin_budgets', 'month'), available: true }
+  } catch (err) {
+    if (isMissingTable(err instanceof Error ? err.message : String(err))) return { budgets: [], available: false }
+    throw err
+  }
+}
+
+/** Replaces one month's budget lines. Empty amounts delete the line. */
+export const saveMonthBudget = async (month: string, amounts: Record<string, number | null>): Promise<void> => {
+  const supabase = getSupabase()
+  if (!supabase) throw new Error('Supabase is not configured.')
+  const keep = Object.entries(amounts).filter((entry): entry is [string, number] => entry[1] !== null && entry[1] >= 0)
+  const drop = Object.entries(amounts)
+    .filter(([, v]) => v === null)
+    .map(([key]) => `${month}:${key}`)
+  if (keep.length > 0) {
+    const { error } = await supabase.from('fin_budgets').upsert(
+      keep.map(([lineKey, amount]) => ({ id: `${month}:${lineKey}`, month, line_key: lineKey, amount })),
+      { onConflict: 'id' }
+    )
+    if (error) throw new Error(error.message)
+  }
+  if (drop.length > 0) {
+    const { error } = await supabase.from('fin_budgets').delete().in('id', drop)
+    if (error) throw new Error(error.message)
+  }
+  notifyFinanceChanged()
+}
 
 // ---------------------------------------------------------------------------
 // Attachments (private bucket, signed URLs)

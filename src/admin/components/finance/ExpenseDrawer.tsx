@@ -188,7 +188,6 @@ export const ExpenseDrawer = ({ figures, data, lookups, deposits, staffDirectory
             {isStaffAdvance(f) && <Row label="Lent to (staff advance / loan)" value={e.employeeName || e.payeeName || '—'} />}
             {e.invoiceDate && <Row label="Invoice date" value={formatDay(e.invoiceDate)} />}
             {e.dueDate && <Row label="Due date" value={formatDay(e.dueDate)} />}
-            <Row label="Department" value={(e.departmentId && lookups.department.get(e.departmentId)) || '—'} />
             {e.projectId && <Row label="Project" value={lookups.project.get(e.projectId) ?? '—'} />}
             {e.purchasedBy && <Row label="Purchased by" value={e.purchasedBy} />}
             {e.requestedBy && <Row label="Requested by" value={e.requestedBy} />}
@@ -363,7 +362,6 @@ const EditExpenseModal = ({ expense: e, data, onClose }: { expense: FinExpense; 
     title: e.title,
     supplierId: e.supplierId ?? '',
     payeeName: e.payeeName ?? '',
-    departmentId: e.departmentId ?? '',
     projectId: e.projectId ?? '',
     phase: e.phase,
     invoiceDate: e.invoiceDate ?? '',
@@ -387,7 +385,7 @@ const EditExpenseModal = ({ expense: e, data, onClose }: { expense: FinExpense; 
         title: form.title.trim(),
         supplierId: form.supplierId,
         payeeName: form.payeeName,
-        departmentId: form.departmentId,
+        departmentId: e.departmentId ?? '',
         projectId: form.projectId,
         phase: form.phase,
         invoiceDate: form.invoiceDate,
@@ -452,18 +450,6 @@ const EditExpenseModal = ({ expense: e, data, onClose }: { expense: FinExpense; 
           </Field>
           <Field label="Recipient name" hint="If not a listed supplier">
             <Input value={form.payeeName} onChange={(ev) => set('payeeName', ev.target.value)} />
-          </Field>
-          <Field label="Department">
-            <Select value={form.departmentId} onChange={(ev) => set('departmentId', ev.target.value)}>
-              <option value="">— Not set —</option>
-              {data.departments
-                .filter((d) => d.active || d.id === e.departmentId)
-                .map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-            </Select>
           </Field>
           <Field label="Project">
             <Select value={form.projectId} onChange={(ev) => set('projectId', ev.target.value)}>

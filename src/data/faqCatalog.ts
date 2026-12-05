@@ -50,7 +50,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'room-types',
     question: 'What types of rooms does Cherekh Center offer?',
     answer:
-      'We have nine numbered guest rooms (103–206) across two floors: ground-floor double and couple rooms (mostly Non-AC) and upper-floor options including AC couple rooms with hill views. Every room takes up to 4 guests (extra beds ৳1,000/night). See room photos and details at cherekhcenter.com/rooms.',
+      'We have nine numbered guest rooms (103–206) across two floors: ground-floor double and couple rooms (mostly Non-AC) and upper-floor options including AC couple rooms with hill views. Every room takes up to 5 guests (extra beds ৳1,000/night). See room photos and details at cherekhcenter.com/rooms.',
   },
   {
     id: 'room-prices',
@@ -62,7 +62,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'extra-guests-children',
     question: 'Are children charged extra? What about additional guests?',
     answer:
-      'Every room can take up to 4 guests. Double beds sleep 2; extra guests need an extra bed at ৳1,000 per night each. Couple beds sleep 3; a 4th guest needs one extra bed at ৳1,000 per night. Complimentary breakfast is included for every guest. Children under 12 are not charged for an extra bed.',
+      'Every room can take up to 5 guests. Double beds sleep 2; extra guests need an extra bed at ৳1,000 per night each. Couple beds sleep 3; guests 4–5 need an extra bed at ৳1,000 per night each. Complimentary breakfast is included for every guest. Children under 12 are not charged for an extra bed.',
   },
   {
     id: 'included-amenities',
@@ -92,7 +92,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'families',
     question: 'Is Cherekh Center suitable for families?',
     answer:
-      'Yes. All rooms take up to 4 guests. Double-bed rooms sleep 2 on the bed (extra beds ৳1,000/night); couple rooms sleep 3 on the bed (one extra bed for a 4th guest). Children under 12 are free of extra-bed charges. Complimentary breakfast is included for every guest. We can suggest family-friendly trails and day trips in the Thanchi area.',
+      'Yes. All rooms take up to 5 guests. Double-bed rooms sleep 2 on the bed (extra beds ৳1,000/night); couple rooms sleep 3 on the bed (extra beds for guests 4–5). Children under 12 are free of extra-bed charges. Complimentary breakfast is included for every guest. We can suggest family-friendly trails and day trips in the Thanchi area.',
   },
   {
     id: 'couples',
